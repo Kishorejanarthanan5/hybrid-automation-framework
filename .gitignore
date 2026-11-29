@@ -12,6 +12,7 @@ target/
 .idea/misc.xml
 .idea/vcs.xml
 .idea/.gitignore
+src/main/resources/config.properties
 *.iws
 *.iml
 *.ipr
