@@ -2,31 +2,33 @@ package com.kishore.qa.pages;
 
 import com.kishore.qa.utils.WaitUtils;
 import org.openqa.selenium.By;
-import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
 
 public class HomePage {
 
     private final WebDriver driver;
     private final WaitUtils wait;
+
+    // ===== Locators =====
     private final By signupLoginLink = By.cssSelector("a[href='/login']");
     private final By productsLink = By.cssSelector("a[href='/products']");
     private final By loggedInUser = By.xpath("//a[.//b]");
-    public HomePage(WebDriver driver){
+
+    public HomePage(WebDriver driver) {
         this.driver = driver;
         this.wait = new WaitUtils(driver);
     }
 
-    public void clickSignupLogin(){
+    // ===== Actions =====
+    public void clickSignupLogin() {
         wait.waitForElementClickable(signupLoginLink).click();
     }
 
-
+    // JS click: ad iframe overlay intercepts regular clicks
     public void clickProducts() {
-        WebElement products = wait.waitForElementClickable(productsLink);
-        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", products);
+        wait.clickWithJS(productsLink);
     }
+
     // ===== Validations =====
     // Basic check (any user logged in)
     public boolean isUserLoggedIn() {
