@@ -3,6 +3,7 @@ package com.kishore.qa.utils;
 import com.kishore.qa.constants.FrameworkConstants;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -38,6 +39,23 @@ public class WaitUtils {
     // Wait until URL contains a specific fragment
     public boolean waitForUrlContains(String urlFragment) {
         return wait.until(ExpectedConditions.urlContains(urlFragment));
+    }
+
+    /**
+     * Wait until the element's text contains the expected value, IGNORING CASE.
+     * getText() returns rendered text, so CSS text-transform: uppercase turns
+     * "Searched Products" into "SEARCHED PRODUCTS". ExpectedConditions'
+     * built-in text check is case-sensitive and would never match.
+     */
+    public boolean waitForTextInElement(By locator, String text) {
+        String expected = text.toLowerCase();
+        return wait.until(d -> {
+            try {
+                return d.findElement(locator).getText().toLowerCase().contains(expected);
+            } catch (StaleElementReferenceException e) {
+                return false;   // page re-rendered mid-check (search navigates), poll again
+            }
+        });
     }
 
     // Wait until hover method
