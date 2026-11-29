@@ -1,14 +1,13 @@
 package com.kishore.qa.tests;
 
-import com.kishore.qa.base.BaseTest;
-import com.kishore.qa.driver.DriverFactory;
+import com.kishore.qa.base.UITestBase;
 import com.kishore.qa.pages.CartPage;
 import com.kishore.qa.pages.HomePage;
 import com.kishore.qa.pages.ProductsPage;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-public class ProductTest extends BaseTest {
+public class ProductTest extends UITestBase {
 
     @Test
     public void testProductSearch() {

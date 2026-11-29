@@ -1,12 +1,14 @@
 package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.UserAPI;
+import com.kishore.qa.base.APITestBase;
 import com.kishore.qa.utils.ConfigReader;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import com.kishore.qa.utils.TestDataUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +16,7 @@ import java.util.List;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 
-public class UserAPITest {
+public class UserAPITest    extends APITestBase {
 
     private static final String DEFAULT_PASSWORD = "Test@1234";
 
@@ -27,7 +29,7 @@ public class UserAPITest {
     }
 
     private String uniqueEmail() {
-        String email = "kishore_qa_" + System.currentTimeMillis() + "@test.com";
+        String email = TestDataUtils.uniqueEmail();
         createdEmails.add(email);   // registered before creation, on purpose
         return email;
     }

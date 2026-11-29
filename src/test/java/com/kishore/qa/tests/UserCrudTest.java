@@ -1,12 +1,13 @@
 package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.UserAPI;
+import com.kishore.qa.base.APITestBase;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-
+import com.kishore.qa.utils.TestDataUtils;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 
@@ -21,7 +22,7 @@ import static org.testng.Assert.assertNotNull;
  * so a failed CREATE should skip the rest rather than cascade failures.
  * Must not be run in parallel.
  */
-public class UserCrudTest {
+public class UserCrudTest   extends APITestBase {
 
     private static final String PASSWORD      = "Test@1234";
     private static final String ORIGINAL_NAME = "Kishore CRUD";
@@ -36,7 +37,7 @@ public class UserCrudTest {
     @BeforeClass
     public void setUp() {
         userAPI = new UserAPI();
-        email = "kishore_crud_" + System.currentTimeMillis() + "@test.com";
+        email = TestDataUtils.uniqueEmail("kishore_crud");
     }
 
     // ---------- Step 1: CREATE ----------

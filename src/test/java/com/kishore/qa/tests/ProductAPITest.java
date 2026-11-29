@@ -1,6 +1,7 @@
 package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.ProductAPI;
+import com.kishore.qa.base.APITestBase;
 import io.restassured.response.Response;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -10,7 +11,7 @@ import java.util.List;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 
-public class ProductAPITest {
+public class ProductAPITest extends APITestBase {
 
     private ProductAPI productAPI;
 
