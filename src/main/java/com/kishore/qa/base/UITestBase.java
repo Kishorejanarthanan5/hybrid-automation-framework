@@ -1,0 +1,41 @@
+package com.kishore.qa.base;
+
+import com.kishore.qa.constants.FrameworkConstants;
+import com.kishore.qa.driver.DriverFactory;
+import com.kishore.qa.utils.ConfigReader;
+import org.openqa.selenium.WebDriver;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
+
+import java.time.Duration;
+
+/**
+ * Parent for UI tests. Owns the full browser lifecycle — one driver per
+ * test method, torn down after each.
+ */
+public class UITestBase extends BaseTest {
+
+    protected WebDriver driver;
+
+    @BeforeMethod
+    public void setUp() {
+
+        String browser = ConfigReader.getProperty(FrameworkConstants.BROWSER_KEY);
+        String url = ConfigReader.getProperty(FrameworkConstants.URL_KEY);
+
+        int waitTime = Integer.parseInt(
+                ConfigReader.getProperty(FrameworkConstants.IMPLICIT_WAIT_KEY)
+        );
+
+        DriverFactory.initDriver(browser);
+        driver = DriverFactory.getDriver();
+
+        driver.get(url);
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(waitTime));
+    }
+
+    @AfterMethod
+    public void tearDown() {
+        DriverFactory.quitDriver();
+    }
+}
