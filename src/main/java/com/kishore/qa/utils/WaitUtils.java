@@ -2,6 +2,7 @@ package com.kishore.qa.utils;
 
 import com.kishore.qa.constants.FrameworkConstants;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -44,5 +45,15 @@ public class WaitUtils {
         WebElement element = waitForElementVisible(locator);
         Actions actions = new Actions(driver);
         actions.moveToElement(element).perform();
+    }
+
+    public void clickWithJS(By locator) {
+        WebElement element = waitForElementVisible(locator);
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
+    }
+
+    // For elements already located (e.g., scoped inside a parent element)
+    public void clickWithJS(WebElement element) {
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
     }
 }
