@@ -8,6 +8,7 @@
             <class name="com.kishore.qa.tests.ProductAPITest"/>
             <class name="com.kishore.qa.tests.UserAPITest"/>
             <class name="com.kishore.qa.tests.UserCrudTest"/>
+            <class name="com.kishore.qa.tests.HybridTest"/>
         </classes>
     </test>
 </suite>
