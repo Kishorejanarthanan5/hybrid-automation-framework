@@ -16,6 +16,8 @@ src/main/resources/config.properties
 *.iws
 *.iml
 *.ipr
+.idea/
+*.zip
 
 ### Eclipse ###
 .apt_generated
