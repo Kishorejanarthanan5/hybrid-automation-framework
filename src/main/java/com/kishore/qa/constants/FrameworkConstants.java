@@ -15,6 +15,12 @@ public final class FrameworkConstants {
     public static final String IMPLICIT_WAIT_KEY = "implicit.wait";
     public static final String EXPLICIT_WAIT_KEY = "explicit.wait";
     public static final String API_BASE_URL_KEY = "api.baseUrl";
+    public static final String REPORT_PATH_KEY = "report.path";
+
+    // ===== Reporting =====
+    public static final String REPORT_FILE_PREFIX = "report_";
+    // No colons: they are illegal in Windows file names
+    public static final String REPORT_TIMESTAMP_PATTERN = "yyyy-MM-dd_HH-mm-ss";
 
     // ===== Default Values =====
     public static final int DEFAULT_EXPLICIT_WAIT = 10;
