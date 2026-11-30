@@ -8,3 +8,4 @@ valid.password=your-password-here
 valid.username=your-username
 invalid.email=notregistered@example.com
 invalid.password=WrongPassword123
+report.path=reports/
