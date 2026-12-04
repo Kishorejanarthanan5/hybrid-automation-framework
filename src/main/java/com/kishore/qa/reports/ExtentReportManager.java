@@ -1,6 +1,7 @@
 package com.kishore.qa.reports;
 
 import com.aventstack.extentreports.ExtentReports;
+import com.aventstack.extentreports.ExtentTest;
 import com.aventstack.extentreports.reporter.ExtentSparkReporter;
 import com.aventstack.extentreports.reporter.configuration.Theme;
 import com.kishore.qa.constants.FrameworkConstants;
@@ -72,6 +73,15 @@ public final class ExtentReportManager {
                     "ExtentReports not initialised. initReport() runs in BaseTest @BeforeSuite.");
         }
         return extent;
+    }
+
+    /**
+     * Creates a test node in the shared report. Synchronized because
+     * ExtentReports.createTest itself is not, and several threads will call
+     * this at once when parallel execution is enabled.
+     */
+    public static synchronized ExtentTest createTest(String name, String description) {
+        return getReport().createTest(name, description);
     }
 
     /** Writes the HTML file. Safe to call more than once. */
