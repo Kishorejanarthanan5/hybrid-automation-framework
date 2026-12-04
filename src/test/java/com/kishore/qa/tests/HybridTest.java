@@ -7,6 +7,8 @@ import com.kishore.qa.pages.LoginPage;
 import com.kishore.qa.utils.TestDataUtils;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -25,6 +27,8 @@ import static org.testng.Assert.assertTrue;
  * precondition is never mistaken for a login bug.
  */
 public class HybridTest extends UITestBase {
+
+    private static final Logger log = LogManager.getLogger(HybridTest.class);
 
     private static final String PASSWORD = "Hybrid@1234";
     // Single word, no quotes: HomePage builds an XPath with text()='<name>'
@@ -72,10 +76,10 @@ public class HybridTest extends UITestBase {
             Response response = userAPI.deleteUser(createdEmail, PASSWORD);
             int code = response.jsonPath().getInt("responseCode");
             if (code != 200) {
-                System.out.println("WARN cleanup failed for " + createdEmail + " -> " + response.asString());
+                log.warn("Cleanup failed for {} -> {}", createdEmail, response.asString());
             }
         } catch (Exception e) {
-            System.out.println("WARN cleanup threw for " + createdEmail + ": " + e.getMessage());
+            log.warn("Cleanup threw for {}: {}", createdEmail, e.getMessage());
         } finally {
             createdEmail = null;   // don't leak into the next method if more tests are added
         }

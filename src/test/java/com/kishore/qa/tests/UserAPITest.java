@@ -5,6 +5,8 @@ import com.kishore.qa.base.APITestBase;
 import com.kishore.qa.utils.ConfigReader;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -16,7 +18,9 @@ import java.util.List;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 
-public class UserAPITest    extends APITestBase {
+public class UserAPITest extends APITestBase {
+
+    private static final Logger log = LogManager.getLogger(UserAPITest.class);
 
     private static final String DEFAULT_PASSWORD = "Test@1234";
 
@@ -40,7 +44,7 @@ public class UserAPITest    extends APITestBase {
             Response response = userAPI.deleteUser(email, DEFAULT_PASSWORD);
             int code = response.jsonPath().getInt("responseCode");
             if (code != 200) {
-                System.out.println("WARN cleanup failed for " + email + " -> " + response.asString());
+                log.warn("Cleanup failed for {} -> {}", email, response.asString());
             }
         }
         createdEmails.clear();

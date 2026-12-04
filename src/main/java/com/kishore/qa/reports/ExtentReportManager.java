@@ -6,6 +6,8 @@ import com.aventstack.extentreports.reporter.ExtentSparkReporter;
 import com.aventstack.extentreports.reporter.configuration.Theme;
 import com.kishore.qa.constants.FrameworkConstants;
 import com.kishore.qa.utils.ConfigReader;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
@@ -29,6 +31,8 @@ public final class ExtentReportManager {
     private static final String REPORT_NAME = "Hybrid Automation Framework - Test Results";
     private static final String DOCUMENT_TITLE = "Automation Report";
     private static final String DISPLAY_TIMESTAMP_FORMAT = "dd MMM yyyy HH:mm:ss";
+
+    private static final Logger log = LogManager.getLogger(ExtentReportManager.class);
 
     private static ExtentReports extent;
     private static String reportFilePath;
@@ -63,7 +67,7 @@ public final class ExtentReportManager {
         extent.setSystemInfo("UI URL", ConfigReader.getProperty(FrameworkConstants.URL_KEY));
         extent.setSystemInfo("API Base URL", ConfigReader.getProperty(FrameworkConstants.API_BASE_URL_KEY));
 
-        System.out.println("[Extent] Report initialised: " + reportFilePath);
+        log.info("Extent report initialised: {}", reportFilePath);
     }
 
     /** The shared report. Day 16's listener uses this to create test nodes. */
@@ -87,11 +91,11 @@ public final class ExtentReportManager {
     /** Writes the HTML file. Safe to call more than once. */
     public static synchronized void flushReport() {
         if (extent == null) {
-            System.out.println("[Extent] Flush skipped: report was never initialised");
+            log.warn("Extent flush skipped: report was never initialised");
             return;
         }
         extent.flush();
-        System.out.println("[Extent] Report written: " + reportFilePath);
+        log.info("Extent report written: {}", reportFilePath);
     }
 
     // e.g. <project>/reports/report_2026-11-30_08-15-22.html
