@@ -14,6 +14,8 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
+    <!-- One version for every Log4j artifact: mixing versions breaks at runtime -->
+    <log4j.version>2.25.6</log4j.version>
   </properties>
 
   <dependencies>
@@ -40,6 +42,24 @@
       <groupId>com.aventstack</groupId>
       <artifactId>extentreports</artifactId>
       <version>5.1.2</version>
+    </dependency>
+    <!-- Logging: Log4j2 implementation (log4j-api comes transitively) -->
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-core</artifactId>
+      <version>${log4j.version}</version>
+    </dependency>
+    <!-- SLF4J -> Log4j2 bridge: TestNG and WebDriverManager log through SLF4J. The ONLY SLF4J binding. -->
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-slf4j2-impl</artifactId>
+      <version>${log4j.version}</version>
+    </dependency>
+    <!-- JUL -> Log4j2 bridge: Selenium logs through java.util.logging, not SLF4J -->
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-jul</artifactId>
+      <version>${log4j.version}</version>
     </dependency>
     <!-- Source: https://mvnrepository.com/artifact/io.github.bonigarcia/webdrivermanager -->
     <dependency>
