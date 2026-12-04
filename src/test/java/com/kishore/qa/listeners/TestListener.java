@@ -10,7 +10,6 @@ import org.openqa.selenium.WebDriver;
 import org.testng.ITestListener;
 import org.testng.ITestResult;
 
-import java.util.Arrays;
 
 /**
  * Feeds the Extent report from TestNG's test lifecycle events.
@@ -115,8 +114,13 @@ public class TestListener implements ITestListener {
 
     /**
      * The @Test description when present (readable), otherwise the method name.
-     * DataProvider rows get their parameters appended, so the three
-     * testInvalidLogin runs are three distinguishable nodes.
+     *
+     * DataProvider rows: only the LAST parameter is appended, so the three
+     * testInvalidLogin runs become three distinguishable nodes.
+     * Convention: every DataProvider row ends with a human-readable scenario
+     * label. The other parameters (emails, passwords, tokens) are left out on
+     * purpose, so test data never leaks into a report attached to a ticket or
+     * shared with a team.
      */
     private String buildTestName(ITestResult result) {
         String description = result.getMethod().getDescription();
@@ -126,7 +130,7 @@ public class TestListener implements ITestListener {
 
         Object[] params = result.getParameters();
         if (params != null && params.length > 0) {
-            name += " " + Arrays.toString(params);
+            name += " [" + params[params.length - 1] + "]";
         }
         return name;
     }
