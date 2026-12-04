@@ -47,5 +47,7 @@ build/
 
 
 ### Test reports (generated) ###
-reports/
-test-output/
+/reports/
+/test-output/
+### Logs (generated) ###
+/logs/
