@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Log4j2 configuration for test runs. Lives in src/test/resources (test-run
+  configuration, same as testng.xml). Log4j finds it on the classpath by its
+  name: a wrong folder or file name is silently ignored and Log4j falls back
+  to its default (errors only, console only).
+
+  status="warn": Log4j reports problems with THIS file (bad XML, unknown
+  appender) at WARN and above.
+-->
+<Configuration status="warn">
+
+    <Properties>
+        <Property name="LOG_DIR">logs</Property>
+        <!-- [%t] = thread name: matters once tests run in parallel -->
+        <Property name="CONSOLE_PATTERN">%d{HH:mm:ss.SSS} %-5level [%t] %c{1} - %msg%n</Property>
+        <Property name="FILE_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%t] %c - %msg%n</Property>
+    </Properties>
+
+    <Appenders>
+        <!-- What you watch while developing -->
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${CONSOLE_PATTERN}"/>
+        </Console>
+
+        <!--
+          logs/automation.log always holds the CURRENT run.
+          OnStartup: the previous run's file is archived as
+          automation-<timestamp>-1.log when a new run starts.
+          Size: a single run over 10 MB also rolls.
+          Delete: keeps only the 10 newest archives.
+        -->
+        <RollingFile name="File"
+                     fileName="${LOG_DIR}/automation.log"
+                     filePattern="${LOG_DIR}/automation-%d{yyyy-MM-dd_HH-mm-ss}-%i.log">
+            <PatternLayout pattern="${FILE_PATTERN}"/>
+            <Policies>
+                <OnStartupTriggeringPolicy/>
+                <SizeBasedTriggeringPolicy size="10 MB"/>
+            </Policies>
+            <DefaultRolloverStrategy>
+                <Delete basePath="${LOG_DIR}" maxDepth="1">
+                    <IfFileName glob="automation-*.log">
+                        <IfAccumulatedFileCount exceeds="10"/>
+                    </IfFileName>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+    </Appenders>
+
+    <Loggers>
+        <!-- Our framework and tests: INFO and above -->
+        <Logger name="com.kishore.qa" level="info"/>
+
+        <!--
+          Selenium: very chatty at INFO. Explicit WARN so that lowering Root to
+          INFO for debugging doesn't flood the log. Reaches Log4j through the
+          JUL bridge installed in BaseTest.
+        -->
+        <Logger name="org.openqa.selenium" level="warn"/>
+
+        <!--
+          Everything else (TestNG and WebDriverManager via SLF4J, REST Assured's
+          HTTP client, ...): only when something is wrong.
+          Child loggers have no AppenderRef of their own, so each line is
+          written once (inherited from Root), never twice.
+        -->
+        <Root level="warn">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Root>
+    </Loggers>
+
+</Configuration>
