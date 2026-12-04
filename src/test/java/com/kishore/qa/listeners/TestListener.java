@@ -8,6 +8,8 @@ import com.kishore.qa.reports.ExtentTestManager;
 import com.kishore.qa.utils.ScreenshotUtils;
 import org.openqa.selenium.WebDriver;
 import org.testng.ITestListener;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.testng.ITestResult;
 
 
@@ -36,9 +38,13 @@ import org.testng.ITestResult;
  */
 public class TestListener implements ITestListener {
 
+    private static final Logger log = LogManager.getLogger(TestListener.class);
+
     @Override
     public void onTestStart(ITestResult result) {
-        ExtentTest test = ExtentReportManager.createTest(buildTestName(result), buildDescription(result));
+        String name = buildTestName(result);
+        log.info("STARTED: {}", name);
+        ExtentTest test = ExtentReportManager.createTest(name, buildDescription(result));
         // "API Tests" / "UI Tests" / "Hybrid Tests" from testng.xml: groups the report by layer
         test.assignCategory(result.getTestContext().getName());
         ExtentTestManager.setTest(test);
@@ -46,6 +52,7 @@ public class TestListener implements ITestListener {
 
     @Override
     public void onTestSuccess(ITestResult result) {
+        log.info("PASSED: {}", buildTestName(result));
         try {
             getOrCreateTest(result).pass("Test passed");
         } finally {
@@ -55,6 +62,8 @@ public class TestListener implements ITestListener {
 
     @Override
     public void onTestFailure(ITestResult result) {
+        // Throwable as the last argument: Log4j prints the full stack trace
+        log.error("FAILED: {}", buildTestName(result), result.getThrowable());
         try {
             ExtentTest test = getOrCreateTest(result);
             test.fail(result.getThrowable());   // message + full stack trace
@@ -66,6 +75,7 @@ public class TestListener implements ITestListener {
 
     @Override
     public void onTestSkipped(ITestResult result) {
+        log.warn("SKIPPED: {}", buildTestName(result));
         try {
             ExtentTest test = getOrCreateTest(result);
             Throwable reason = result.getThrowable();   // e.g. a failed @BeforeMethod or dependency
@@ -95,6 +105,7 @@ public class TestListener implements ITestListener {
                     MediaEntityBuilder.createScreenCaptureFromBase64String(base64, "Failure screenshot").build());
         } catch (RuntimeException e) {
             // e.g. browser crashed or session already gone: report it, don't mask the real failure
+            log.warn("Screenshot could not be captured: {}", e.getMessage());
             test.warning("Screenshot could not be captured: " + e.getMessage());
         }
     }
