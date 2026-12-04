@@ -3,10 +3,15 @@ package com.kishore.qa.api.services;
 import com.kishore.qa.api.config.APIConfig;
 import com.kishore.qa.constants.APIEndpoints;
 import io.restassured.response.Response;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import static io.restassured.RestAssured.given;
 
 public class UserAPI {
+
+    // Logs endpoint + identifying fields only. NEVER the password or the full form payload.
+    private static final Logger log = LogManager.getLogger(UserAPI.class);
 
     // Shared defaults — createAccount and updateAccount require the full
     // param set, so both must agree or an update silently mutates fields
@@ -34,6 +39,7 @@ public class UserAPI {
      * everything else is required-by-the-API noise with sane defaults.
      */
     public Response createUser(String name, String email, String password) {
+        log.info("POST {} name='{}' email='{}'", APIEndpoints.CREATE_ACCOUNT, name, email);
         return given()
                 .formParam("name", name)
                 .formParam("email", email)
@@ -64,6 +70,7 @@ public class UserAPI {
      * caller-supplied name and city differ from the created state.
      */
     public Response updateUser(String email, String password, String name, String city) {
+        log.info("PUT {} email='{}' name='{}' city='{}'", APIEndpoints.UPDATE_ACCOUNT, email, name, city);
         return given()
                 .formParam("name", name)
                 .formParam("email", email)
@@ -89,6 +96,7 @@ public class UserAPI {
     }
 
     public Response getUserByEmail(String email) {
+        log.info("GET {} email='{}'", APIEndpoints.GET_USER_BY_EMAIL, email);
         return given()
                 .queryParam("email", email)
                 .when()
@@ -99,6 +107,7 @@ public class UserAPI {
 
     /** Cleanup helper — API 12. */
     public Response deleteUser(String email, String password) {
+        log.info("DELETE {} email='{}'", APIEndpoints.DELETE_ACCOUNT, email);
         return given()
                 .formParam("email", email)
                 .formParam("password", password)

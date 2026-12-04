@@ -3,6 +3,8 @@ package com.kishore.qa.base;
 import com.kishore.qa.constants.FrameworkConstants;
 import com.kishore.qa.driver.DriverFactory;
 import com.kishore.qa.utils.ConfigReader;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.openqa.selenium.WebDriver;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -14,6 +16,8 @@ import java.time.Duration;
  * test method, torn down after each.
  */
 public class UITestBase extends BaseTest {
+
+    private static final Logger log = LogManager.getLogger(UITestBase.class);
 
     protected WebDriver driver;
 
@@ -30,6 +34,7 @@ public class UITestBase extends BaseTest {
         DriverFactory.initDriver(browser);
         driver = DriverFactory.getDriver();
 
+        log.info("Navigating to {}", url);
         driver.get(url);
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(waitTime));
     }

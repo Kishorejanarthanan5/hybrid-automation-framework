@@ -1,6 +1,8 @@
 package com.kishore.qa.driver;
 
 import io.github.bonigarcia.wdm.WebDriverManager;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -8,6 +10,8 @@ import org.openqa.selenium.edge.EdgeDriver;
 import org.openqa.selenium.firefox.FirefoxDriver;
 
 public class DriverFactory {
+
+    private static final Logger log = LogManager.getLogger(DriverFactory.class);
 
     // ThreadLocal ensures each thread gets its own WebDriver instance for parallel execution
     private static ThreadLocal<WebDriver> driver = new ThreadLocal<>();
@@ -38,6 +42,7 @@ public class DriverFactory {
             default:
                 throw new IllegalArgumentException("Browser name: " + browserName + " Not supported. Please use Chrome, Edge or Firefox");
         }
+        log.info("{} browser launched", browserName.toLowerCase());
     }
 
     // Get WebDriver instance for the current thread
@@ -48,6 +53,7 @@ public class DriverFactory {
     // Quit browser and remove WebDriver instance from ThreadLocal
     public static void quitDriver() {
         if (driver.get() != null) {
+            log.info("Quitting browser");
             driver.get().quit(); // Close browser session
             driver.remove(); // Clean up ThreadLocal to avoid memory leaks
         }
