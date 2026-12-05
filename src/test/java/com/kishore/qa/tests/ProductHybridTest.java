@@ -49,8 +49,8 @@ public class ProductHybridTest extends UITestBase {
                 "SETUP FAILED: API returned no products for '" + SEARCH_TERM + "'");
 
         // ---- Step 3-4 (UI): same search, read what the page renders ----
-        HomePage homePage = new HomePage(driver);
-        ProductsPage productsPage = new ProductsPage(driver);
+        HomePage homePage = new HomePage(getDriver());
+        ProductsPage productsPage = new ProductsPage(getDriver());
 
         homePage.clickProducts();
         productsPage.searchProduct(SEARCH_TERM);

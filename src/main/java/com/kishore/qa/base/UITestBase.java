@@ -14,12 +14,16 @@ import java.time.Duration;
 /**
  * Parent for UI tests. Owns the full browser lifecycle — one driver per
  * test method, torn down after each.
+ *
+ * No WebDriver instance field. TestNG creates ONE instance per test class and
+ * all its methods share it. Under parallel="methods", a field written in
+ * @BeforeMethod by thread A is overwritten by thread B, and test A ends up
+ * driving test B's browser. getDriver() reads DriverFactory's ThreadLocal,
+ * so each thread always gets its own browser.
  */
-public class UITestBase extends BaseTest {
+public abstract class UITestBase extends BaseTest {
 
     private static final Logger log = LogManager.getLogger(UITestBase.class);
-
-    protected WebDriver driver;
 
     @BeforeMethod
     public void setUp() {
@@ -32,7 +36,7 @@ public class UITestBase extends BaseTest {
         );
 
         DriverFactory.initDriver(browser);
-        driver = DriverFactory.getDriver();
+        WebDriver driver = DriverFactory.getDriver();
 
         log.info("Navigating to {}", url);
         driver.get(url);
@@ -42,5 +46,10 @@ public class UITestBase extends BaseTest {
     @AfterMethod
     public void tearDown() {
         DriverFactory.quitDriver();
+    }
+
+    /** This thread's browser. Always use this in tests, never cache it in a field. */
+    protected WebDriver getDriver() {
+        return DriverFactory.getDriver();
     }
 }

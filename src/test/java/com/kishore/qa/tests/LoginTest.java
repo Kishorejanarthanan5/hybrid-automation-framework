@@ -30,8 +30,8 @@ public class LoginTest extends UITestBase {
 
     @Test
     public void testValidLogin() {
-        HomePage homePage = new HomePage(driver);
-        LoginPage loginPage = new LoginPage(driver);
+        HomePage homePage = new HomePage(getDriver());
+        LoginPage loginPage = new LoginPage(getDriver());
         homePage.clickSignupLogin();
         loginPage.loginAs(ConfigReader.getProperty("valid.email"), ConfigReader.getProperty("valid.password"));
         Assert.assertTrue(homePage.isUserLoggedIn(ConfigReader.getProperty("valid.username")),
@@ -40,9 +40,9 @@ public class LoginTest extends UITestBase {
 
     @Test(dataProvider = "invalidCredentials")
     public void testInvalidLogin(String email, String password, String scenario) {
-        HomePage homePage = new HomePage(driver);
+        HomePage homePage = new HomePage(getDriver());
         homePage.clickSignupLogin();
-        LoginPage loginPage = new LoginPage(driver);
+        LoginPage loginPage = new LoginPage(getDriver());
         loginPage.loginAs(email, password);
 
         Assert.assertTrue(loginPage.isLoginErrorDisplayed(),

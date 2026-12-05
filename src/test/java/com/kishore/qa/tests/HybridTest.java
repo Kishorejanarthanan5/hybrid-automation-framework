@@ -35,7 +35,9 @@ public class HybridTest extends UITestBase {
     private static final String NAME     = "HybridUser";
 
     private UserAPI userAPI;
-    private String createdEmail;   // null until the API create is attempted
+    // null until the API create is attempted. Safe under parallel="methods" only because
+    // this class has ONE @Test: a second test would share this field across threads.
+    private String createdEmail;
 
     @BeforeClass(alwaysRun = true)
     public void initApi() {
@@ -53,8 +55,8 @@ public class HybridTest extends UITestBase {
                 "SETUP FAILED: API user creation did not succeed. Body: " + body.prettify());
 
         // ---- Step 3-4 (UI): browser already on home page via UITestBase ----
-        HomePage homePage = new HomePage(driver);
-        LoginPage loginPage = new LoginPage(driver);
+        HomePage homePage = new HomePage(getDriver());
+        LoginPage loginPage = new LoginPage(getDriver());
 
         homePage.clickSignupLogin();
         loginPage.loginAs(createdEmail, PASSWORD);

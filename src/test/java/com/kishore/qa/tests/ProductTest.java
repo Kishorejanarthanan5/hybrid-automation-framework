@@ -11,8 +11,8 @@ public class ProductTest extends UITestBase {
 
     @Test
     public void testProductSearch() {
-        HomePage homePage = new HomePage(driver);
-        ProductsPage productsPage = new ProductsPage(driver);
+        HomePage homePage = new HomePage(getDriver());
+        ProductsPage productsPage = new ProductsPage(getDriver());
 
         homePage.clickProducts();
         productsPage.searchProduct("Dress");
@@ -23,9 +23,9 @@ public class ProductTest extends UITestBase {
 
     @Test
     public void testAddToCart() {
-        HomePage homePage = new HomePage(driver);
-        ProductsPage productsPage = new ProductsPage(driver);
-        CartPage cartPage = new CartPage(driver);
+        HomePage homePage = new HomePage(getDriver());
+        ProductsPage productsPage = new ProductsPage(getDriver());
+        CartPage cartPage = new CartPage(getDriver());
 
         homePage.clickProducts();
 
