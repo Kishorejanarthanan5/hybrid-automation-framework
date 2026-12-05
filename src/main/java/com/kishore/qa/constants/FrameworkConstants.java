@@ -16,6 +16,7 @@ public final class FrameworkConstants {
     public static final String EXPLICIT_WAIT_KEY = "explicit.wait";
     public static final String API_BASE_URL_KEY = "api.baseUrl";
     public static final String REPORT_PATH_KEY = "report.path";
+    public static final String RETRY_COUNT_KEY = "retry.count";
 
     // ===== Reporting =====
     public static final String REPORT_FILE_PREFIX = "report_";

@@ -9,3 +9,5 @@ valid.username=your-username
 invalid.email=notregistered@example.com
 invalid.password=WrongPassword123
 report.path=reports/
+# Re-runs of a failed test (2 = up to 3 attempts). 0 disables retries.
+retry.count=2
