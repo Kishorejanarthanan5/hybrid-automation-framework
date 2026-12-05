@@ -5,6 +5,8 @@
     <!-- Registered ONCE, here. Adding @Listeners on BaseTest as well would create duplicate nodes. -->
     <listeners>
         <listener class-name="com.kishore.qa.listeners.TestListener"/>
+        <!-- Annotation transformers only work from here: @Listeners is too late, annotations are already read -->
+        <listener class-name="com.kishore.qa.retry.RetryTransformer"/>
     </listeners>
 
     <test name="API Tests">
