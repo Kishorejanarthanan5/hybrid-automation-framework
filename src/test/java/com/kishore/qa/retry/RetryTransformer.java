@@ -4,6 +4,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.testng.IAnnotationTransformer;
 import org.testng.annotations.ITestAnnotation;
+// Internal TestNG class (not API-stable): it is @Test's default retryAnalyzer in TestNG 7.x
+// and has no public alternative. If a TestNG upgrade breaks compilation here, check this first.
 import org.testng.internal.annotations.DisabledRetryAnalyzer;
 
 import java.lang.reflect.Constructor;
