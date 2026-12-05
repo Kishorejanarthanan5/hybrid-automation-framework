@@ -2,6 +2,7 @@ package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.UserAPI;
 import com.kishore.qa.base.APITestBase;
+import com.kishore.qa.retry.NoRetry;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import org.apache.logging.log4j.LogManager;
@@ -23,7 +24,20 @@ import static org.testng.Assert.assertNotNull;
  * Deliberately uses dependsOnMethods: this test verifies a state sequence,
  * so a failed CREATE should skip the rest rather than cascade failures.
  * Must not be run in parallel.
+ *
+ * Excluded from retries (@NoRetry), as a whole class:
+ *  - Step 1 (create) is not idempotent. The email is generated once in
+ *    @BeforeClass, so if attempt 1 created the user but failed afterwards,
+ *    attempt 2 fails with "Email already exists", which hides the real error.
+ *  - Step 5 (delete) is the same: a retry after a delete that actually
+ *    succeeded fails with "Account not found".
+ *  - The reads (2, 4, 6) and the update (3) could be retried safely, but a
+ *    wrong read here means the STATE is wrong, not that the network was
+ *    flaky. A clean failure tells you more than a partly retried chain.
+ *  - The flakiness retries exist for (ad iframes intercepting clicks) is a
+ *    UI problem. This class has no UI.
  */
+@NoRetry(reason = "stateful CRUD chain: create/delete are not idempotent, a retry would fail misleadingly")
 public class UserCrudTest extends APITestBase {
 
     private static final Logger log = LogManager.getLogger(UserCrudTest.class);
