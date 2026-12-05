@@ -1,0 +1,63 @@
+package com.kishore.qa.retry;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.testng.IAnnotationTransformer;
+import org.testng.annotations.ITestAnnotation;
+import org.testng.internal.annotations.DisabledRetryAnalyzer;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+
+/**
+ * Applies RetryAnalyzer to every @Test at runtime, so no test needs
+ * @Test(retryAnalyzer = ...) and a new test can't forget it.
+ *
+ * Must be registered in testng.xml. @Listeners on a class is too late for an
+ * annotation transformer: TestNG has already read the annotations by then.
+ *
+ * Selective:
+ *  - @NoRetry on the method or its class   -> no retry
+ *  - an explicit @Test(retryAnalyzer = X)  -> left alone, X wins
+ *  - everything else                       -> RetryAnalyzer
+ */
+public class RetryTransformer implements IAnnotationTransformer {
+
+    private static final Logger log = LogManager.getLogger(RetryTransformer.class);
+
+    @Override
+    @SuppressWarnings("rawtypes")   // signature fixed by TestNG's interface
+    public void transform(ITestAnnotation annotation, Class testClass,
+                          Constructor testConstructor, Method testMethod) {
+
+        // DisabledRetryAnalyzer is @Test's default (TestNG 7): anything else was set explicitly
+        if (annotation.getRetryAnalyzerClass() != DisabledRetryAnalyzer.class) {
+            return;
+        }
+
+        NoRetry noRetry = findNoRetry(testClass, testMethod);
+        if (noRetry != null) {
+            log.info("Retry disabled for {}: {}", describe(testClass, testMethod), noRetry.reason());
+            return;
+        }
+
+        annotation.setRetryAnalyzer(RetryAnalyzer.class);
+    }
+
+    // Method-level @NoRetry first, then the class that declares the method
+    private NoRetry findNoRetry(Class<?> testClass, Method testMethod) {
+        if (testMethod != null) {
+            NoRetry onMethod = testMethod.getAnnotation(NoRetry.class);
+            return onMethod != null ? onMethod : testMethod.getDeclaringClass().getAnnotation(NoRetry.class);
+        }
+        // @Test placed on the class itself
+        return testClass != null ? testClass.getAnnotation(NoRetry.class) : null;
+    }
+
+    private String describe(Class<?> testClass, Method testMethod) {
+        if (testMethod != null) {
+            return testMethod.getDeclaringClass().getSimpleName() + "." + testMethod.getName();
+        }
+        return testClass != null ? testClass.getSimpleName() : "unknown";
+    }
+}
