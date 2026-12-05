@@ -38,6 +38,11 @@ import static org.testng.Assert.assertNotNull;
  *    UI problem. This class has no UI.
  */
 @NoRetry(reason = "stateful CRUD chain: create/delete are not idempotent, a retry would fail misleadingly")
+// Under parallel="methods": every step runs on ONE thread, in order, sharing
+// the email field safely. Other classes still run in parallel around it.
+// (Class-level @Test: setUp/cleanUp stay configuration methods, confirmed in
+// TestNG's AnnotationHelper.)
+@Test(singleThreaded = true)
 public class UserCrudTest extends APITestBase {
 
     private static final Logger log = LogManager.getLogger(UserCrudTest.class);
