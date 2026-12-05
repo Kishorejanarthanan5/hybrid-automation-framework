@@ -44,7 +44,8 @@ public class ProductsPage {
         WebElement input = wait.waitForElementVisible(searchInput);
         input.clear();
         input.sendKeys(productName);
-        wait.waitForElementClickable(searchBtn).click();
+        // JS click: the bottom ad bar (div.grippy-host) can cover the search button
+        wait.clickWithJS(searchBtn);
         wait.waitForUrlContains("search=");
         wait.waitForTextInElement(resultsHeading, SEARCHED_HEADING);
     }
