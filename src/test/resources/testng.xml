@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
-<suite name="HybridSuite">
+<!--
+  parallel="methods": test methods run concurrently inside each <test> block.
+    - tests:     only 3 threads (one per block), and the UI block stays sequential inside
+    - classes:   LoginTest's 4 browser tests would still run one after another on one thread
+    - instances: only differs from classes with @Factory, which this suite doesn't use
+  Safe here because no test keeps per-test state in a shared field (UITestBase
+  reads the driver from a ThreadLocal), and UserCrudTest is singleThreaded.
+  thread-count="3": at most 3 browsers at once. Each Chrome is heavy; more
+  threads past this point compete for CPU/RAM and start causing timeouts.
+-->
+<suite name="HybridSuite" parallel="methods" thread-count="3">
 
     <!-- Registered ONCE, here. Adding @Listeners on BaseTest as well would create duplicate nodes. -->
     <listeners>
