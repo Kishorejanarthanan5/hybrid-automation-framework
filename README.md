@@ -1,5 +1,7 @@
 # Hybrid Automation Framework
 
+[![Tests](https://github.com/Kishorejanarthanan5/hybrid-automation-framework/actions/workflows/tests.yml/badge.svg)](https://github.com/Kishorejanarthanan5/hybrid-automation-framework/actions/workflows/tests.yml)
+
 A UI + API test automation framework for [automationexercise.com](https://automationexercise.com), built with Java, Selenium WebDriver, REST Assured and TestNG.
 
 It covers three kinds of tests:
@@ -8,7 +10,7 @@ It covers three kinds of tests:
 - **API tests** that hit the REST endpoints directly, including a full CRUD lifecycle
 - **Hybrid tests** that combine both layers: the API sets up test data or acts as the source of truth, and the UI verifies what the user sees
 
-Around them: Extent HTML reports with screenshots on failure, Log4j2 logging, a retry policy that keeps flaky tests visible, parallel execution, and a cross-browser suite (Chrome, Firefox, Edge).
+Around them: Extent HTML reports with screenshots on failure, Log4j2 logging, a retry policy that keeps flaky tests visible, parallel execution, a cross-browser suite (Chrome, Firefox, Edge), and a GitHub Actions pipeline that runs the suite headless on every push.
 
 ## Tech Stack
 
@@ -21,6 +23,7 @@ Around them: Extent HTML reports with screenshots on failure, Log4j2 logging, a 
 | Test runner | TestNG 7 |
 | Reporting | Extent Reports 5 (Spark HTML) |
 | Logging | Log4j2, with SLF4J and java.util.logging bridges |
+| CI | GitHub Actions (headless Chrome) |
 
 ## Project Structure
 
@@ -39,7 +42,9 @@ src
 │   ├── pages/                           # HomePage, LoginPage, ProductsPage, CartPage
 │   ├── reports/                         # ExtentReportManager (one report), ExtentTestManager (ThreadLocal node)
 │   └── utils/                           # ConfigReader, WaitUtils, TestDataUtils, ScreenshotUtils
-├── main/resources/config.properties     # Local only (gitignored); copy config.properties.example
+├── main/resources
+│   ├── config.defaults.properties       # Committed, non-secret defaults
+│   └── config.properties                # Local only (gitignored): secrets + overrides
 └── test
     ├── java/com/kishore/qa
     │   ├── listeners/TestListener.java  # TestNG events -> Extent report + log
@@ -127,6 +132,16 @@ Every browser runs with the same window state (maximized), so failures come from
 - **A hover on an element outside the viewport.** Chromedriver scrolls for you, but geckodriver follows the W3C spec and throws. Fix: scroll the element to the centre before hovering.
 - **A race after a JavaScript click.** Chromedriver waits for pending navigations, geckodriver doesn't, so the next step found a product on the old page. Fix: wait for the new URL after the click.
 
+## Continuous Integration
+
+`.github/workflows/tests.yml` runs the default suite on every push and pull request to `master` (and on demand from the Actions tab):
+
+- **Headless Chrome on `ubuntu-latest`** (4 vCPU for public repositories, so `thread-count="3"` fits). Headless is a config flag, not hardcoded: local runs stay visible, CI sets `HEADLESS=true`.
+- **No config file in CI, and no secret ever on disk.** `config.properties` is gitignored, so `ConfigReader` falls back to environment variables. The test account comes from GitHub Secrets (`VALID_EMAIL`, `VALID_PASSWORD`, `VALID_USERNAME`); every other key has a committed default.
+- **A green build must mean tests ran.** A step reads `testng-results.xml` and fails the job if the total is 0.
+- **The Extent report, logs and TestNG results are uploaded as artifacts on every run, including failed ones**, which is when they matter most.
+- Maven dependencies are cached between runs; a newer push to the same branch cancels the run in progress.
+
 ## Other Design Decisions
 
 - **API for test data setup.** Creating a user through the signup form takes 30+ seconds and ties the login test to signup. Creating it through the API takes under a second, and the test only exercises the behaviour it is verifying.
@@ -153,7 +168,7 @@ Reporting and recovery code doesn't affect whether tests pass, so it can be brok
 
 Prerequisites: Java 17, Maven, and Chrome (plus Firefox and Edge for the cross-browser suite).
 
-1. Copy `src/main/resources/config.properties.example` to `config.properties` and fill in your test account.
+1. Copy `src/main/resources/config.properties.example` to `config.properties` and fill in your test account. That's the only required setup: every other key has a default.
 2. Run:
 
 ```bash
@@ -168,18 +183,28 @@ In IntelliJ: right-click `testng.xml` (or `testng-crossbrowser.xml`) and choose 
 
 Output: `reports/` (HTML reports) and `logs/` (log files), both gitignored.
 
-### Configuration keys
+### Configuration
+
+`ConfigReader` checks these sources in order; the first non-blank value wins:
+
+1. JVM system property: `-Dbrowser=firefox`
+2. Environment variable, with the key upper-cased and dots as underscores: `BROWSER=firefox`, `VALID_EMAIL=...`
+3. `config.properties` (gitignored, optional): local secrets and overrides
+4. `config.defaults.properties` (committed): non-secret defaults
+
+A key found nowhere fails immediately with a message saying where to set it. A blank value counts as missing, because GitHub Actions turns a secret that doesn't exist into an empty string.
 
 | Key | Purpose |
 |-----|---------|
 | `browser` | Default browser (`chrome`, `firefox`, `edge`) when the suite sets none |
+| `headless` | `true` runs browsers without a window (CI) |
 | `url`, `api.baseUrl` | UI and API base URLs |
-| `implicit.wait`, `explicit.wait` | Waits in seconds (implicit should stay 0) |
-| `valid.*`, `invalid.*` | Test account and negative-test data |
+| `implicit.wait`, `explicit.wait` | Waits in seconds (implicit stays 0) |
+| `valid.email`, `valid.password`, `valid.username` | Test account: **secrets**, never committed |
+| `invalid.*` | Negative-test data |
 | `report.path` | Folder for HTML reports |
 | `retry.count` | Retries per failed test (0 disables) |
 
 ## Roadmap
 
-- CI pipeline (GitHub Actions), running headless
 - Database layer for UI + API + DB validation
