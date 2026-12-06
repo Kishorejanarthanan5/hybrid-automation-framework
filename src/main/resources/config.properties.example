@@ -1,7 +1,8 @@
 browser=chrome
 url=https://automationexercise.com/
 api.baseUrl=https://automationexercise.com/api
-implicit.wait=10
+# Keep at 0: the framework uses explicit waits only (mixing both makes timeouts unpredictable)
+implicit.wait=0
 explicit.wait=15
 valid.email=your-test-email@example.com
 valid.password=your-password-here
