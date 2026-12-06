@@ -10,6 +10,8 @@ import org.testng.internal.annotations.DisabledRetryAnalyzer;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Applies RetryAnalyzer to every @Test at runtime, so no test needs
@@ -27,6 +29,12 @@ public class RetryTransformer implements IAnnotationTransformer {
 
     private static final Logger log = LogManager.getLogger(RetryTransformer.class);
 
+    // TestNG calls transform() many times for the same target: every lookup of a
+    // class-level @Test (UserCrudTest has one for singleThreaded) runs it again, and
+    // it also passes that class's setup methods. Found on Day 21: ~40 duplicate lines.
+    // Each exclusion is logged once, and only for real @Test methods.
+    private static final Set<String> LOGGED_EXCLUSIONS = ConcurrentHashMap.newKeySet();
+
     @Override
     @SuppressWarnings("rawtypes")   // signature fixed by TestNG's interface
     public void transform(ITestAnnotation annotation, Class testClass,
@@ -39,7 +47,11 @@ public class RetryTransformer implements IAnnotationTransformer {
 
         NoRetry noRetry = findNoRetry(testClass, testMethod);
         if (noRetry != null) {
-            log.info("Retry disabled for {}: {}", describe(testClass, testMethod), noRetry.reason());
+            boolean isTestMethod = testMethod != null
+                    && testMethod.isAnnotationPresent(org.testng.annotations.Test.class);
+            if (isTestMethod && LOGGED_EXCLUSIONS.add(describe(testClass, testMethod))) {
+                log.info("Retry disabled for {}: {}", describe(testClass, testMethod), noRetry.reason());
+            }
             return;
         }
 
