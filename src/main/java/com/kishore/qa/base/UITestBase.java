@@ -8,6 +8,8 @@ import org.apache.logging.log4j.Logger;
 import org.openqa.selenium.WebDriver;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 
 import java.time.Duration;
 
@@ -25,10 +27,22 @@ public abstract class UITestBase extends BaseTest {
 
     private static final Logger log = LogManager.getLogger(UITestBase.class);
 
+    /**
+     * Browser: a <parameter name="browser"> in the suite file wins (the
+     * cross-browser suite sets one per <test> block). Without one, e.g. in the
+     * default testng.xml, config.properties decides.
+     *
+     * Why @Optional with NO value instead of @Optional("chrome"): TestNG then
+     * passes null, and config.properties stays the single source of the default.
+     * A hardcoded "chrome" here would silently ignore browser=firefox in config.
+     */
+    @Parameters("browser")
     @BeforeMethod
-    public void setUp() {
+    public void setUp(@Optional String browserParam) {
 
-        String browser = ConfigReader.getProperty(FrameworkConstants.BROWSER_KEY);
+        String browser = (browserParam != null && !browserParam.isBlank())
+                ? browserParam
+                : ConfigReader.getProperty(FrameworkConstants.BROWSER_KEY);
         String url = ConfigReader.getProperty(FrameworkConstants.URL_KEY);
 
         int waitTime = Integer.parseInt(
