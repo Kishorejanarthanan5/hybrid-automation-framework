@@ -66,6 +66,7 @@ public final class ExtentReportManager {
         // Only the DEFAULT now: a suite parameter can override it per <test> block.
         // Each node shows the browser it actually ran on (TestListener).
         extent.setSystemInfo("Default browser (config)", ConfigReader.getProperty(FrameworkConstants.BROWSER_KEY));
+        extent.setSystemInfo("Headless", ConfigReader.getProperty(FrameworkConstants.HEADLESS_KEY));
         extent.setSystemInfo("UI URL", ConfigReader.getProperty(FrameworkConstants.URL_KEY));
         extent.setSystemInfo("API Base URL", ConfigReader.getProperty(FrameworkConstants.API_BASE_URL_KEY));
 
