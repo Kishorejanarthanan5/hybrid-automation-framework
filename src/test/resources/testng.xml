@@ -5,8 +5,10 @@
     - tests:     only 3 threads (one per block), and the UI block stays sequential inside
     - classes:   LoginTest's 4 browser tests would still run one after another on one thread
     - instances: only differs from classes with @Factory, which this suite doesn't use
-  Safe here because no test keeps per-test state in a shared field (UITestBase
-  reads the driver from a ThreadLocal), and UserCrudTest is singleThreaded.
+  Safe here because: UI tests read the driver from a ThreadLocal (no shared
+  WebDriver field); the only shared mutable collection, UserAPITest.createdEmails,
+  is a CopyOnWriteArrayList; HybridTest's createdEmail field is used by its only
+  @Test; and UserCrudTest is singleThreaded.
   thread-count="3": at most 3 browsers at once. Each Chrome is heavy; more
   threads past this point compete for CPU/RAM and start causing timeouts.
 -->

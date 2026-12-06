@@ -12,8 +12,8 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import com.kishore.qa.utils.TestDataUtils;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
@@ -25,7 +25,10 @@ public class UserAPITest extends APITestBase {
     private static final String DEFAULT_PASSWORD = "Test@1234";
 
     private UserAPI userAPI;
-    private final List<String> createdEmails = new ArrayList<>();
+    // Shared by every test method in this class. Thread-safe on purpose: under
+    // parallel="methods" two tests that create users would add to it at the same
+    // time, and a plain ArrayList can silently drop entries (= orphaned accounts).
+    private final List<String> createdEmails = new CopyOnWriteArrayList<>();
 
     @BeforeClass
     public void setUp() {
