@@ -6,11 +6,16 @@ public final class FrameworkConstants {
     private FrameworkConstants() {}
 
     // ===== File Paths =====
+    // Optional, gitignored: local secrets and overrides
     public static final String CONFIG_PATH =
             System.getProperty("user.dir") + "/src/main/resources/config.properties";
+    // Required, committed: non-secret defaults
+    public static final String DEFAULTS_CONFIG_PATH =
+            System.getProperty("user.dir") + "/src/main/resources/config.defaults.properties";
 
     // ===== Config Keys =====
     public static final String BROWSER_KEY = "browser";
+    public static final String HEADLESS_KEY = "headless";
     public static final String URL_KEY = "url";
     public static final String IMPLICIT_WAIT_KEY = "implicit.wait";
     public static final String EXPLICIT_WAIT_KEY = "explicit.wait";

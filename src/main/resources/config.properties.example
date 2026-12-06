@@ -1,14 +1,12 @@
-browser=chrome
-url=https://automationexercise.com/
-api.baseUrl=https://automationexercise.com/api
-# Keep at 0: the framework uses explicit waits only (mixing both makes timeouts unpredictable)
-implicit.wait=0
-explicit.wait=15
+# Copy to config.properties (gitignored) for local runs.
+#
+# Only the secrets below are required. Every other key has a committed default
+# in config.defaults.properties; add the same key here to override it locally,
+# e.g. browser=firefox or headless=true.
+#
+# In CI these come from GitHub Secrets as environment variables instead:
+# VALID_EMAIL, VALID_PASSWORD, VALID_USERNAME.
+
 valid.email=your-test-email@example.com
 valid.password=your-password-here
 valid.username=your-username
-invalid.email=notregistered@example.com
-invalid.password=WrongPassword123
-report.path=reports/
-# Re-runs of a failed test (2 = up to 3 attempts). 0 disables retries.
-retry.count=2
