@@ -1,0 +1,88 @@
+name: Tests
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:          # "Run workflow" button in the Actions tab
+
+# Least privilege: the job only needs to read the code
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run still in progress
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Default suite (headless Chrome)
+    # Public repos get 4 vCPU / 16 GB here, so testng.xml's thread-count="3" fits
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17 (with Maven dependency cache)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # No config.properties exists in CI (it's gitignored). ConfigReader reads
+      # these environment variables instead; everything else comes from the
+      # committed config.defaults.properties.
+      # Secrets are set in: repo Settings > Secrets and variables > Actions.
+      # Note: pull requests from forks don't receive secrets, so the tests that
+      # need the test account fail fast there with "Missing config key".
+      - name: Run test suite
+        env:
+          HEADLESS: 'true'
+          VALID_EMAIL: ${{ secrets.VALID_EMAIL }}
+          VALID_PASSWORD: ${{ secrets.VALID_PASSWORD }}
+          VALID_USERNAME: ${{ secrets.VALID_USERNAME }}
+        run: mvn -B clean test
+
+      # A green build where 0 tests ran (wrong suite path, nothing matched) is
+      # worse than a red one. Check the real count, not just the exit code.
+      - name: Verify tests actually ran
+        run: |
+          f=target/surefire-reports/testng-results.xml
+          if [ ! -f "$f" ]; then
+            echo "::error::$f not found - did the TestNG suite run at all?"
+            exit 1
+          fi
+          total=$(grep -o 'total="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*')
+          echo "TestNG results: total=$total"
+          if [ "${total:-0}" -eq 0 ]; then
+            echo "::error::0 tests ran"
+            exit 1
+          fi
+
+      # if: always() -> also uploads when tests fail, which is when you need it most
+      - name: Upload Extent report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extent-report
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload logs and TestNG results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-and-testng-results
+          path: |
+            logs/
+            target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
