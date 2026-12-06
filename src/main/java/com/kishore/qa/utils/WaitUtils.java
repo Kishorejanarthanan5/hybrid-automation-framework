@@ -61,8 +61,15 @@ public class WaitUtils {
     // Wait until hover method
     public void hoverOverElement(By locator) {
         WebElement element = waitForElementVisible(locator);
-        Actions actions = new Actions(driver);
-        actions.moveToElement(element).perform();
+        // Scroll to the middle of the viewport BEFORE moving the mouse. Firefox
+        // (geckodriver) follows the W3C spec strictly: moving the pointer to an
+        // element outside the viewport throws MoveTargetOutOfBoundsException.
+        // Chrome/Edge passed the same hover because their driver scrolled for us,
+        // which hid the problem. 'center' also keeps the element clear of the
+        // ad bar fixed to the bottom of the page.
+        ((JavascriptExecutor) driver).executeScript(
+                "arguments[0].scrollIntoView({block: 'center'});", element);
+        new Actions(driver).moveToElement(element).perform();
     }
 
     public void clickWithJS(By locator) {
