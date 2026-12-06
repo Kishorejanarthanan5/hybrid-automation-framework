@@ -63,7 +63,9 @@ public final class ExtentReportManager {
         // Environment panel on the dashboard: shows WHAT the run was against
         extent.setSystemInfo("OS", System.getProperty("os.name"));
         extent.setSystemInfo("Java", System.getProperty("java.version"));
-        extent.setSystemInfo("Browser", ConfigReader.getProperty(FrameworkConstants.BROWSER_KEY));
+        // Only the DEFAULT now: a suite parameter can override it per <test> block.
+        // Each node shows the browser it actually ran on (TestListener).
+        extent.setSystemInfo("Default browser (config)", ConfigReader.getProperty(FrameworkConstants.BROWSER_KEY));
         extent.setSystemInfo("UI URL", ConfigReader.getProperty(FrameworkConstants.URL_KEY));
         extent.setSystemInfo("API Base URL", ConfigReader.getProperty(FrameworkConstants.API_BASE_URL_KEY));
 

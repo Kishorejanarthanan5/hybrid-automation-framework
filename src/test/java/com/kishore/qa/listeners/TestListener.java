@@ -8,6 +8,8 @@ import com.kishore.qa.reports.ExtentReportManager;
 import com.kishore.qa.reports.ExtentTestManager;
 import com.kishore.qa.retry.RetryAnalyzer;
 import com.kishore.qa.utils.ScreenshotUtils;
+import org.openqa.selenium.Capabilities;
+import org.openqa.selenium.HasCapabilities;
 import org.openqa.selenium.WebDriver;
 import org.testng.IRetryAnalyzer;
 import org.testng.ITestListener;
@@ -72,6 +74,7 @@ public class TestListener implements ITestListener {
         ExtentTest test = ExtentReportManager.createTest(name, buildDescription(result));
         // "API Tests" / "UI Tests" / "Hybrid Tests" from testng.xml: groups the report by layer
         test.assignCategory(result.getTestContext().getName());
+        tagBrowser(test);
         ExtentTestManager.setTest(test);
     }
 
@@ -150,6 +153,21 @@ public class TestListener implements ITestListener {
         test.warning("Attempt " + failedAttempt + " failed, retrying");
         test.log(Status.WARNING, result.getThrowable());
         attachScreenshotIfBrowserExists(test, Status.WARNING, "Screenshot of failed attempt " + failedAttempt);
+    }
+
+    /**
+     * Category + info line with the browser this test REALLY ran on, read from
+     * the live session's capabilities (not from config or the suite file), so
+     * the report can't claim the wrong browser. @BeforeMethod has already
+     * started the browser when onTestStart runs. API tests have no driver: no tag.
+     */
+    private void tagBrowser(ExtentTest test) {
+        WebDriver driver = DriverFactory.getDriver();
+        if (driver instanceof HasCapabilities hasCapabilities) {
+            Capabilities caps = hasCapabilities.getCapabilities();
+            test.assignCategory(caps.getBrowserName());
+            test.info("Browser: " + caps.getBrowserName() + " " + caps.getBrowserVersion());
+        }
     }
 
     // Retries used by this test so far; 0 if it has no RetryAnalyzer (e.g. @NoRetry)
