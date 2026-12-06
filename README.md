@@ -8,15 +8,19 @@ It covers three kinds of tests:
 - **API tests** that hit the REST endpoints directly, including a full CRUD lifecycle
 - **Hybrid tests** that combine both layers: the API sets up test data or acts as the source of truth, and the UI verifies what the user sees
 
+Around them: Extent HTML reports with screenshots on failure, Log4j2 logging, a retry policy that keeps flaky tests visible, parallel execution, and a cross-browser suite (Chrome, Firefox, Edge).
+
 ## Tech Stack
 
 | Area | Tool |
 |------|------|
 | Language | Java 17 |
-| Build | Maven |
+| Build | Maven (Surefire runs the TestNG suite) |
 | UI automation | Selenium WebDriver 4, WebDriverManager |
 | API automation | REST Assured 5 |
 | Test runner | TestNG 7 |
+| Reporting | Extent Reports 5 (Spark HTML) |
+| Logging | Log4j2, with SLF4J and java.util.logging bridges |
 
 ## Project Structure
 
@@ -24,25 +28,32 @@ It covers three kinds of tests:
 src
 ├── main/java/com/kishore/qa
 │   ├── api
-│   │   ├── config/APIConfig.java        # One-time, idempotent REST Assured setup
+│   │   ├── config/APIConfig.java        # One-time, thread-safe REST Assured setup
 │   │   └── services/                    # ProductAPI, UserAPI: one class per resource
 │   ├── base
-│   │   ├── BaseTest.java                # Common parent (reporting/logging hooks go here)
-│   │   ├── UITestBase.java              # Browser lifecycle per test method
+│   │   ├── BaseTest.java                # Suite hooks: logging bridge, report start/flush
+│   │   ├── UITestBase.java              # Browser per test method; browser from suite parameter or config
 │   │   └── APITestBase.java             # API setup, no browser
 │   ├── constants/                       # FrameworkConstants, APIEndpoints
 │   ├── driver/DriverFactory.java        # ThreadLocal WebDriver (Chrome, Firefox, Edge)
 │   ├── pages/                           # HomePage, LoginPage, ProductsPage, CartPage
-│   └── utils/                           # ConfigReader, WaitUtils, TestDataUtils
-├── main/resources/config.properties
+│   ├── reports/                         # ExtentReportManager (one report), ExtentTestManager (ThreadLocal node)
+│   └── utils/                           # ConfigReader, WaitUtils, TestDataUtils, ScreenshotUtils
+├── main/resources/config.properties     # Local only (gitignored); copy config.properties.example
 └── test
-    ├── java/com/kishore/qa/tests/       # Test classes
-    └── resources/testng.xml             # Suite: API, UI and Hybrid test groups
+    ├── java/com/kishore/qa
+    │   ├── listeners/TestListener.java  # TestNG events -> Extent report + log
+    │   ├── retry/                       # RetryAnalyzer, RetryTransformer, @NoRetry
+    │   └── tests/                       # Test classes
+    └── resources
+        ├── testng.xml                   # Default suite: API, UI, Hybrid (parallel)
+        ├── testng-crossbrowser.xml      # UI + Hybrid on Chrome, Firefox, Edge
+        └── log4j2.xml                   # Console + rolling file appenders
 ```
 
 ## Test Coverage
 
-18 tests in total.
+18 tests in the default suite.
 
 ### UI
 
@@ -70,32 +81,105 @@ src
 | `HybridTest.apiCreatedUserCanLoginViaUI` | Creates a user via API in under a second, logs in through the UI, then deletes the user via API |
 | `ProductHybridTest.uiSearchResultsMatchApiSearchResults` | The UI search renders the same number of products the API returns for the same term |
 
-## Design Decisions
+## Reporting
+
+Each run writes a self-contained HTML report to `reports/report_<timestamp>.html` (timestamped, so earlier runs are kept).
+
+- **One node per test**, created by `TestListener`. DataProvider rows are separate nodes, named by their scenario label (e.g. `testInvalidLogin [registered email, wrong password]`). Only the label is used, never the full parameter list, so credentials never end up in a report.
+- **Screenshots on failure**, embedded as base64 so the report is a single file you can email or attach to a ticket. API tests have no browser, so their failures get the stack trace and a "no browser session" note instead of a screenshot. The listener checks "is there a browser on this thread?", not "what kind of test is this?".
+- **Actual browser per node**, read from the live session's capabilities (e.g. `Browser: firefox 148.0`) and used as a category. The report shows what ran, not what was requested.
+- **Categories** group nodes by suite block (`API Tests`, `UI Tests`, `Hybrid Tests`), by browser, and by `Retried`.
+- **Reporting never hides the real failure.** If a screenshot can't be taken, it is logged as a warning, not thrown.
+
+## Logging
+
+Log4j2 writes to the console and to `logs/automation.log` (one file per run; the previous 10 runs are archived).
+
+- One logger per class, so verbosity can be tuned per class in `log4j2.xml`.
+- The thread name is in every line, so parallel runs stay readable.
+- Selenium logs through java.util.logging and TestNG/WebDriverManager through SLF4J. Both are bridged into Log4j2, so everything goes to the same file with the same format and levels (Selenium at WARN).
+- API calls log the endpoint and identifying fields. **Passwords are never logged.**
+
+## Retry Policy
+
+Retries are for **environmental** flakiness only, such as the site's ad overlays intercepting clicks. They don't fix anything; they buy time.
+
+- **Applied globally** through an `IAnnotationTransformer` registered in `testng.xml`, so new tests can't forget it. The count comes from `retry.count` in config (default 2, so up to 3 attempts).
+- **Every retry is logged at WARN** with the attempt number and the cause: `RETRY: attempt 1 of 3 failed for ProductTest.testAddToCart ...`
+- **A test that passes only on retry is shown as a WARNING (yellow) in the report, never a clean pass.** Failed attempts are logged on the same node as warnings, with their own screenshots, so the evidence stays visible. Retried tests also get the `Retried` category: one click lists every flaky test.
+- **Opt-out with a required reason:** `@NoRetry(reason = "...")`. The CRUD chain uses it: create and delete can't safely run twice, so a retry would fail with a misleading "email already exists" or "account not found" and hide the real error.
+- **A test that fails the same way on every attempt is a bug, not flakiness.** That's how the ad-overlay click and two Firefox-only bugs (see Cross-Browser) were found and fixed, instead of being retried.
+
+## Parallel Execution
+
+`testng.xml` runs with `parallel="methods"` and `thread-count="3"` (at most 3 browsers at once; Chrome is heavy, and more threads start causing timeouts).
+
+What makes it safe:
+- **No shared WebDriver field.** TestNG shares one test-class instance across its methods, so a driver stored in a field lets one test drive another test's browser. `UITestBase.getDriver()` reads a ThreadLocal instead.
+- **Thread-safe shared state:** `APIConfig.setup()` is `synchronized` (for visibility: otherwise a thread could see the "initialized" flag but a stale base URI), unique emails use an atomic counter, the API cleanup list is a `CopyOnWriteArrayList`, and the Extent report and driver binary setup are synchronized.
+- **The stateful CRUD chain** runs on one thread (`@Test(singleThreaded = true)`) while everything else runs in parallel around it.
+
+## Cross-Browser
+
+`testng-crossbrowser.xml` runs the UI and Hybrid tests on Chrome, Firefox and Edge. Each `<test>` block sets a `browser` parameter; without one (the default suite), `config.properties` decides. API tests aren't included: they never open a browser.
+
+Every browser runs with the same window state (maximized), so failures come from the browser, not the window size. The first cross-browser run found two bugs that Chrome had been hiding, both in the framework's own code:
+- **A hover on an element outside the viewport.** Chromedriver scrolls for you, but geckodriver follows the W3C spec and throws. Fix: scroll the element to the centre before hovering.
+- **A race after a JavaScript click.** Chromedriver waits for pending navigations, geckodriver doesn't, so the next step found a product on the old page. Fix: wait for the new URL after the click.
+
+## Other Design Decisions
 
 - **API for test data setup.** Creating a user through the signup form takes 30+ seconds and ties the login test to signup. Creating it through the API takes under a second, and the test only exercises the behaviour it is verifying.
 - **API as source of truth.** `ProductHybridTest` checks that the UI renders what the backend returned. That catches integration bugs (pagination, filtering, caching, rendering) that UI-only or API-only tests miss.
-- **Idempotent API config.** `APIConfig.setup()` runs only once, so hybrid tests extend `UITestBase` for the browser lifecycle and create API service objects directly. No second base class, no duplicate setup.
 - **Verify after write.** The CRUD chain reads the user back after every create, update and delete instead of trusting the response message.
 - **Assert on the body, not just the status.** This API returns HTTP 200 for almost everything; the real result is in the `responseCode` field of the body. Tests check both.
 - **Cleanup always runs.** Tests that create users delete them in `@AfterMethod` / `@AfterClass` with `alwaysRun = true`, so a failed UI step doesn't leave accounts behind.
-- **Unique test data.** `TestDataUtils` generates unique emails per run, so reruns never hit "email already exists".
-- **ThreadLocal WebDriver.** Each thread gets its own browser, ready for parallel execution.
-- **JavaScript clicks where needed.** The site's ad iframes intercept normal clicks on some elements; `WaitUtils.clickWithJS` handles those cases, and each use is commented.
+- **Explicit waits only.** The implicit wait is 0; mixing implicit and explicit waits makes timeouts unpredictable. After a click that changes the page, the next step waits for something that exists only on the new page.
+- **JavaScript clicks where needed.** The site's ad overlays intercept normal clicks on some elements; `WaitUtils.clickWithJS` handles those cases, and each use is commented.
 - **No assertions in Page Objects.** Pages expose actions and data (e.g. `getDisplayedProductNames()`); tests decide what is correct.
+
+## How the Failure Handling Was Verified
+
+Reporting and recovery code doesn't affect whether tests pass, so it can be broken for weeks without anyone noticing. Each path was checked by deliberately breaking tests:
+
+- A test that passes on its second attempt: one yellow node, the failed attempt's screenshot attached, `PASSED ON RETRY` in the log.
+- DataProvider rows: each row gets its own retry counter (attempt 1 → 2 → 3 for every row).
+- A UI failure: the screenshot renders in the report.
+- An API failure: no browser, no `NullPointerException` in the listener, the real assertion visible.
+- `@NoRetry`: the CRUD chain fails once, with no retry, and its dependent steps are reported as skipped.
+- Parallel: five consecutive clean runs of the full suite.
 
 ## Running the Tests
 
-Prerequisites: Java 17, Maven, and Chrome (or Firefox/Edge).
+Prerequisites: Java 17, Maven, and Chrome (plus Firefox and Edge for the cross-browser suite).
+
+1. Copy `src/main/resources/config.properties.example` to `config.properties` and fill in your test account.
+2. Run:
 
 ```bash
+# Default suite (API + UI + Hybrid, parallel)
 mvn clean test
+
+# Cross-browser suite
+mvn clean test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml
 ```
 
-The Maven Surefire plugin runs `src/test/resources/testng.xml`. Settings such as browser, URLs and wait times live in `src/main/resources/config.properties`.
+In IntelliJ: right-click `testng.xml` (or `testng-crossbrowser.xml`) and choose Run. Running a single class from the editor gutter skips the suite file, so the listener and retry transformer aren't loaded.
+
+Output: `reports/` (HTML reports) and `logs/` (log files), both gitignored.
+
+### Configuration keys
+
+| Key | Purpose |
+|-----|---------|
+| `browser` | Default browser (`chrome`, `firefox`, `edge`) when the suite sets none |
+| `url`, `api.baseUrl` | UI and API base URLs |
+| `implicit.wait`, `explicit.wait` | Waits in seconds (implicit should stay 0) |
+| `valid.*`, `invalid.*` | Test account and negative-test data |
+| `report.path` | Folder for HTML reports |
+| `retry.count` | Retries per failed test (0 disables) |
 
 ## Roadmap
 
-- Extent Reports and Log4j2 logging, hooked in through `BaseTest`
-- Screenshots on failure
-- Parallel execution
-- CI pipeline (GitHub Actions)
+- CI pipeline (GitHub Actions), running headless
+- Database layer for UI + API + DB validation
