@@ -25,8 +25,17 @@ public class HomePage {
     }
 
     // JS click: ad iframe overlay intercepts regular clicks
+    /**
+     * Navigates to the Products page and returns only once it is actually there.
+     * A JS click starts the navigation and returns immediately. The home page
+     * ALSO shows products (same .product-image-wrapper class), so without this
+     * wait the next step can grab a product from the OLD page, which then goes
+     * stale when /products loads. Chromedriver waits for pending navigations and
+     * hid this; geckodriver (Firefox) doesn't (Day 20 cross-browser run).
+     */
     public void clickProducts() {
         wait.clickWithJS(productsLink);
+        wait.waitForUrlContains("/products");
     }
 
     // ===== Validations =====
