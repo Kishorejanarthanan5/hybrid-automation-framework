@@ -16,6 +16,8 @@
     <maven.compiler.target>17</maven.compiler.target>
     <!-- One version for every Log4j artifact: mixing versions breaks at runtime -->
     <log4j.version>2.25.6</log4j.version>
+    <!-- Default suite. Override: mvn test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml -->
+    <testng.suite>src/test/resources/testng.xml</testng.suite>
   </properties>
 
   <dependencies>
@@ -79,7 +81,7 @@
         <version>3.5.2</version>
         <configuration>
           <suiteXmlFiles>
-            <suiteXmlFile>src/test/resources/testng.xml</suiteXmlFile>
+            <suiteXmlFile>${testng.suite}</suiteXmlFile>
           </suiteXmlFiles>
         </configuration>
       </plugin>
