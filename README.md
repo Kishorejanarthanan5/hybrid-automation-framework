@@ -2,232 +2,219 @@
 
 [![Tests](https://github.com/Kishorejanarthanan5/hybrid-automation-framework/actions/workflows/tests.yml/badge.svg)](https://github.com/Kishorejanarthanan5/hybrid-automation-framework/actions/workflows/tests.yml)
 
-A UI + API test automation framework for [automationexercise.com](https://automationexercise.com), built with Java, Selenium WebDriver, REST Assured and TestNG.
+A UI + API test automation framework for [automationexercise.com](https://automationexercise.com) in Java, with Selenium WebDriver, REST Assured and TestNG. It runs UI tests, API tests and **hybrid tests** that use the API to set up data or as the source of truth, and the UI to verify what the user sees. GitHub Actions runs it headless on every push.
 
-It covers three kinds of tests:
+## Highlights
 
-- **UI tests** that drive the browser through Page Objects
-- **API tests** that hit the REST endpoints directly, including a full CRUD lifecycle
-- **Hybrid tests** that combine both layers: the API sets up test data or acts as the source of truth, and the UI verifies what the user sees
+- **Hybrid tests:** a user is created through the API in under a second, then the UI test exercises only login; another test checks that the UI shows exactly what the API returned.
+- **Parallel-safe:** ThreadLocal WebDriver, no shared driver field, a stateful CRUD chain kept on one thread.
+- **Flakiness stays visible:** retries are logged at WARN, and a test that passes only on retry shows yellow in the report, never green.
+- **Layered config with no secrets on disk in CI:** `-D` › environment variable › local file › committed defaults, failing fast on a missing key.
+- **CI that can't lie:** smoke tests on pull requests, the full suite on `master`, and the build fails if 0 tests ran.
+- **Verified, not assumed:** every failure path (retry, screenshots, skips, API failures) was checked by deliberately breaking tests.
 
-Around them: Extent HTML reports with screenshots on failure, Log4j2 logging, a retry policy that keeps flaky tests visible, parallel execution, a cross-browser suite (Chrome, Firefox, Edge), and a GitHub Actions pipeline that runs the suite headless on every push.
+## Architecture
 
-## Tech Stack
-
-| Area | Tool |
-|------|------|
-| Language | Java 17 |
-| Build | Maven (Surefire runs the TestNG suite) |
-| UI automation | Selenium WebDriver 4, WebDriverManager |
-| API automation | REST Assured 5 |
-| Test runner | TestNG 7 |
-| Reporting | Extent Reports 5 (Spark HTML) |
-| Logging | Log4j2, with SLF4J and java.util.logging bridges |
-| CI | GitHub Actions (headless Chrome) |
-
-## Project Structure
-
-```
-src
-├── main/java/com/kishore/qa
-│   ├── api
-│   │   ├── config/APIConfig.java        # One-time, thread-safe REST Assured setup
-│   │   └── services/                    # ProductAPI, UserAPI: one class per resource
-│   ├── base
-│   │   ├── BaseTest.java                # Suite hooks: logging bridge, report start/flush
-│   │   ├── UITestBase.java              # Browser per test method; browser from suite parameter or config
-│   │   └── APITestBase.java             # API setup, no browser
-│   ├── constants/                       # FrameworkConstants, APIEndpoints
-│   ├── driver/DriverFactory.java        # ThreadLocal WebDriver (Chrome, Firefox, Edge)
-│   ├── pages/                           # HomePage, LoginPage, ProductsPage, CartPage
-│   ├── reports/                         # ExtentReportManager (one report), ExtentTestManager (ThreadLocal node)
-│   └── utils/                           # ConfigReader, WaitUtils, TestDataUtils, ScreenshotUtils
-├── main/resources
-│   ├── config.defaults.properties       # Committed, non-secret defaults
-│   └── config.properties                # Local only (gitignored): secrets + overrides
-└── test
-    ├── java/com/kishore/qa
-    │   ├── listeners/TestListener.java  # TestNG events -> Extent report + log
-    │   ├── retry/                       # RetryAnalyzer, RetryTransformer, @NoRetry
-    │   └── tests/                       # Test classes
-    └── resources
-        ├── testng.xml                   # Default suite: API, UI, Hybrid (parallel)
-        ├── testng-crossbrowser.xml      # UI + Hybrid on Chrome, Firefox, Edge
-        └── log4j2.xml                   # Console + rolling file appenders
+```mermaid
+flowchart TD
+    subgraph test["src/test"]
+        T["Test classes<br/>UI · API · Hybrid"]
+        LR["TestListener<br/>RetryTransformer"]
+    end
+    subgraph main["src/main"]
+        BASE["UITestBase · APITestBase<br/>(extend BaseTest)"]
+        PO["Page Objects"]
+        SVC["API services<br/>ProductAPI · UserAPI"]
+        WU["WaitUtils"]
+        DF["DriverFactory<br/>ThreadLocal WebDriver"]
+        AC["APIConfig<br/>REST Assured"]
+        REP["Extent report<br/>+ ScreenshotUtils"]
+        CFG["ConfigReader<br/>-D › env › local file › defaults"]
+    end
+    T -- extends --> BASE
+    T --> PO
+    T --> SVC
+    PO --> WU
+    BASE -- "browser per test" --> DF
+    BASE --> AC
+    SVC --> AC
+    BASE -- "start / flush" --> REP
+    LR -- "pass / fail / retry" --> REP
+    LR -- "screenshot on failure" --> DF
+    DF --> CFG
+    AC --> CFG
 ```
 
-## Test Coverage
+Tests never create browsers or HTTP clients themselves: base classes own the lifecycle, and every setting comes from `ConfigReader`.
 
-18 tests in the default suite.
+### A hybrid test, end to end
 
-### UI
+```mermaid
+sequenceDiagram
+    participant T as HybridTest
+    participant API as UserAPI (REST Assured)
+    participant UI as Browser (Page Objects)
+    participant S as automationexercise.com
+    T->>API: createUser(name, unique email, password)
+    API->>S: POST /createAccount
+    S-->>API: responseCode 201
+    Note over T,API: Setup in under a second. Not 201 = "SETUP FAILED", not a login bug
+    T->>UI: open Signup / Login, log in with those credentials
+    UI->>S: login form
+    T->>UI: isUserLoggedIn(name)?
+    Note over T,UI: The only behaviour under test: UI login
+    T->>API: deleteUser (@AfterMethod, alwaysRun)
+    API->>S: DELETE /deleteAccount
+```
 
-| Test | What it verifies |
-|------|------------------|
-| `LoginTest.testValidLogin` | A registered user can log in and sees "Logged in as <name>" |
-| `LoginTest.testInvalidLogin` (×3, DataProvider) | Login error for an unregistered email, a wrong password, and a whitespace-only password |
-| `ProductTest.testProductSearch` | Searching shows the "Searched Products" results view |
-| `ProductTest.testAddToCart` | A product can be added to the cart and the cart page opens |
+## Quick Start
 
-### API
+Prerequisites: Java 17, Maven 3.6.3+, Chrome.
 
-| Test | What it verifies |
-|------|------------------|
-| `ProductAPITest.testGetAllProducts` | `GET /productsList` returns 200 |
-| `ProductAPITest.testSearchProduct` | `POST /searchProduct` returns matching products |
-| `UserAPITest.testCreateUser` | `POST /createAccount` creates a user (responseCode 201) |
-| `UserAPITest.testGetUserByEmail` | `GET /getUserDetailByEmail` returns the right user |
-| `UserCrudTest` (6 chained steps) | Create → read → update → read → delete → read. Each write is followed by a read, so the test proves the change **persisted**, not just that the API said it worked |
+1. Clone:
+   ```bash
+   git clone https://github.com/Kishorejanarthanan5/hybrid-automation-framework.git
+   cd hybrid-automation-framework
+   ```
+2. Create a free account on [automationexercise.com](https://automationexercise.com/login) (Signup / Login). The login tests need a real account.
+3. Copy the config example and fill in that account:
+   ```bash
+   cp src/main/resources/config.properties.example src/main/resources/config.properties     # macOS / Linux
+   copy src\main\resources\config.properties.example src\main\resources\config.properties   # Windows
+   ```
+   `valid.username` is the name the site shows after login ("Logged in as **name**"), matched exactly, case included. Instead of the file you can set `VALID_EMAIL`, `VALID_PASSWORD` and `VALID_USERNAME` as environment variables.
+4. Run:
+   ```bash
+   mvn clean test
+   ```
 
-### Hybrid (UI + API)
+18 tests run, up to 3 browsers at a time. The HTML report is written to `reports/`, logs to `logs/`. If step 3 is skipped, the tests that need the account fail immediately with a message naming the missing key and where to set it.
 
-| Test | What it verifies |
-|------|------------------|
-| `HybridTest.apiCreatedUserCanLoginViaUI` | Creates a user via API in under a second, logs in through the UI, then deletes the user via API |
-| `ProductHybridTest.uiSearchResultsMatchApiSearchResults` | The UI search renders the same number of products the API returns for the same term |
+In IntelliJ, right-click `src/test/resources/testng.xml` and choose Run. Running a single class from the editor gutter skips the suite file, so the listener and retry transformer aren't loaded.
 
-## Test Groups
+## What's Tested
 
-Every test carries TestNG groups along two independent dimensions (constants in `TestGroups`, so a typo in code is a compile error):
+| Layer | Test | Verifies |
+|-------|------|----------|
+| UI | `LoginTest.testValidLogin` | A registered user can log in |
+| UI | `LoginTest.testInvalidLogin` (×3) | Errors for an unknown email, a wrong password, a whitespace-only password |
+| UI | `ProductTest.testProductSearch` | Search shows the results view |
+| UI | `ProductTest.testAddToCart` | A product reaches the cart |
+| API | `ProductAPITest` (×2) | Product list and product search |
+| API | `UserAPITest` (×2) | Create a user; look a user up by email |
+| API | `UserCrudTest` (6 chained steps) | Create → read → update → read → delete → read: every write is read back, proving it **persisted** |
+| Hybrid | `HybridTest` | A user created via API can log in via UI, then is deleted via API |
+| Hybrid | `ProductHybridTest` | The UI search shows as many products as the API returns |
+
+## Design Decisions
+
+### Test design
+- **The API sets up test data.** Signing up through the UI takes 30+ seconds and ties a login test to signup; the API takes under a second.
+- **The API is the source of truth.** Comparing the UI with the API response catches integration bugs (filtering, caching, rendering) that single-layer tests miss.
+- **Assert on the body, not just the status.** This API returns HTTP 200 for almost everything; the real result is the `responseCode` in the body.
+- **Cleanup always runs** (`alwaysRun = true`), so a failed UI step never leaves accounts behind.
+- **No assertions in Page Objects.** Pages expose actions and data; tests decide what is correct.
+
+### Stability
+- **Explicit waits only** (implicit wait 0). After a click that changes the page, the next step waits for something that exists only on the new page.
+- **JavaScript clicks only where ad overlays intercept real clicks**, each one commented.
+- **Retries are for environmental flakiness only.** Applied globally by an annotation transformer; every retry is logged at WARN with its cause; failed attempts stay on the report node as warnings with their screenshots; a pass on retry renders yellow and lands in a `Retried` category.
+- **`@NoRetry(reason = "...")` with a required reason.** The CRUD chain opts out: create and delete can't safely run twice, so a retry would fail with a misleading "email already exists".
+- **The same failure on every attempt is a bug, not flakiness.** That's how an ad-overlay click and two Firefox-only bugs were found and fixed instead of retried.
+
+### Parallel execution
+- `parallel="methods"`, `thread-count="3"`. TestNG shares one test-class instance across its methods, so the browser is read from a ThreadLocal through `getDriver()`, never kept in a field.
+- Shared state is thread-safe: `APIConfig.setup()` is `synchronized` (for visibility: otherwise a thread could see the "initialized" flag but a stale base URI), unique emails use an atomic counter, driver binary setup and report node creation are synchronized.
+- The stateful CRUD chain runs on one thread (`singleThreaded = true`) while the rest runs in parallel around it.
+
+### Reporting and logging
+- **Extent report:** one node per test, DataProvider rows named by their scenario label only (never credentials), base64 screenshots embedded so the report is a single file, the real browser and version read from the live session.
+- **The listener asks "is there a browser on this thread?"**, not "what kind of test is this?". API failures get a stack trace, UI failures also get a screenshot, and a failed screenshot is a warning, never an exception that hides the real failure.
+- **Log4j2** with the thread name on every line. Selenium (java.util.logging) and TestNG/WebDriverManager (SLF4J) are bridged into the same file. Passwords are never logged.
+
+### Configuration and CI
+- **Layered config:** `-D` › environment variable (`valid.email` → `VALID_EMAIL`) › gitignored `config.properties` › committed `config.defaults.properties`. Secrets are deliberately absent from the defaults, so a missing one fails at the first lookup.
+- **A blank value counts as missing:** GitHub Actions turns a secret that doesn't exist into an empty string, which would otherwise become an empty password.
+- **CI:** pull requests run the `smoke` group (fast feedback), pushes to `master` run everything, headless Chrome. Reports and logs are uploaded on every run, including failed ones. A step fails the build if 0 tests ran, which also catches a group typo like `-Dgroups=smok`.
+
+## Verified, Not Assumed
+
+Reporting and recovery code doesn't affect whether tests pass, so it can be broken for weeks unnoticed. Each path was checked by breaking tests on purpose:
+
+- A test passing on its 2nd attempt: one yellow node, the attempt's screenshot attached, `PASSED ON RETRY` logged. DataProvider rows each get their own retry counter.
+- UI failure: the screenshot renders. API failure: no `NullPointerException` in the listener, the real assertion visible.
+- `@NoRetry`: the CRUD chain fails once and its dependent steps are reported as skipped.
+- Five consecutive clean parallel runs; the cross-browser suite on Chrome, Firefox and Edge.
+
+Bugs this turned up, all in the framework's own code:
+
+| Found by | Bug | Fix |
+|----------|-----|-----|
+| Parallel audit | A `WebDriver` field in the UI base class let one test drive another test's browser | Read the ThreadLocal via `getDriver()` |
+| Retry logs | An ad bar covered the search button on every attempt | JavaScript click |
+| Firefox | Hover on an element outside the viewport (chromedriver scrolls for you, geckodriver follows the spec) | Scroll to centre first |
+| Firefox | After a JavaScript click, the next step read the old page (chromedriver waits for navigation, geckodriver doesn't) | Wait for the new URL |
+| Test groups | Under `-Dgroups`, TestNG skips setup methods outside the group: smoke runs would have had no browser | `alwaysRun = true` on every setup/teardown method |
+
+## Reference
+
+### Running options
+
+```bash
+mvn clean test                                                            # default suite
+mvn clean test -Dgroups=smoke                                             # 3 critical tests
+mvn clean test -Dgroups=api                                               # one layer (also: ui, hybrid)
+mvn clean test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml  # Chrome + Firefox + Edge
+mvn clean test -Dheadless=true                                            # no browser windows
+```
+
+### Test groups
 
 | Group | Tests | Why |
 |-------|-------|-----|
-| `smoke` | `testValidLogin`, `testGetAllProducts`, `HybridTest` | If any of these fails, the build is unusable: login is the gate to every user flow (and proves the test account works), the API is up and serving data, and the API and UI layers work together. One per layer, about a minute. Chosen for criticality, not speed |
-| `regression` | All tests | Identical to the full suite today; useful once a test is deliberately left out (e.g. quarantined) |
-| `api` / `ui` / `hybrid` | By layer | Same split as the `<test>` blocks in `testng.xml`, but blocks can't be selected from the command line and groups can |
+| `smoke` | `testValidLogin`, `testGetAllProducts`, `HybridTest` | If one fails, the build is unusable: login gates every user flow, the API is up, and the layers work together. One per layer, chosen for criticality, not speed |
+| `regression` | All | Equal to the full suite today; useful once a test is deliberately left out |
+| `api` / `ui` / `hybrid` | By layer | Same split as the `<test>` blocks, but selectable from the command line |
 
-```bash
-mvn clean test -Dgroups=smoke         # 3 critical tests
-mvn clean test -Dgroups=api           # API layer only
-mvn clean test -Dgroups=smoke,ui      # either group (OR)
-```
+`-Dgroups` works with the suite file: Surefire passes it to TestNG, which applies it on top of `testng.xml`, so listeners, retries and parallel settings still apply. Group names are constants in `TestGroups`.
 
-`-Dgroups` works together with the suite file: Surefire passes it to TestNG, which applies it on top of `testng.xml`, so listeners, parallel settings and retries all still apply. Two rules keep group runs correct:
-- **Every setup/teardown method has `alwaysRun = true`.** Under group filtering, TestNG skips configuration methods that aren't in the selected group, so without it a smoke run would start without a browser.
-- **The CRUD chain's groups are set once at class level**, so a group selection can never include a step but not the step it depends on.
-
-## Reporting
-
-Each run writes a self-contained HTML report to `reports/report_<timestamp>.html` (timestamped, so earlier runs are kept).
-
-- **One node per test**, created by `TestListener`. DataProvider rows are separate nodes, named by their scenario label (e.g. `testInvalidLogin [registered email, wrong password]`). Only the label is used, never the full parameter list, so credentials never end up in a report.
-- **Screenshots on failure**, embedded as base64 so the report is a single file you can email or attach to a ticket. API tests have no browser, so their failures get the stack trace and a "no browser session" note instead of a screenshot. The listener checks "is there a browser on this thread?", not "what kind of test is this?".
-- **Actual browser per node**, read from the live session's capabilities (e.g. `Browser: firefox 148.0`) and used as a category. The report shows what ran, not what was requested.
-- **Categories** group nodes by suite block (`API Tests`, `UI Tests`, `Hybrid Tests`), by browser, and by `Retried`.
-- **Reporting never hides the real failure.** If a screenshot can't be taken, it is logged as a warning, not thrown.
-
-## Logging
-
-Log4j2 writes to the console and to `logs/automation.log` (one file per run; the previous 10 runs are archived).
-
-- One logger per class, so verbosity can be tuned per class in `log4j2.xml`.
-- The thread name is in every line, so parallel runs stay readable.
-- Selenium logs through java.util.logging and TestNG/WebDriverManager through SLF4J. Both are bridged into Log4j2, so everything goes to the same file with the same format and levels (Selenium at WARN).
-- API calls log the endpoint and identifying fields. **Passwords are never logged.**
-
-## Retry Policy
-
-Retries are for **environmental** flakiness only, such as the site's ad overlays intercepting clicks. They don't fix anything; they buy time.
-
-- **Applied globally** through an `IAnnotationTransformer` registered in `testng.xml`, so new tests can't forget it. The count comes from `retry.count` in config (default 2, so up to 3 attempts).
-- **Every retry is logged at WARN** with the attempt number and the cause: `RETRY: attempt 1 of 3 failed for ProductTest.testAddToCart ...`
-- **A test that passes only on retry is shown as a WARNING (yellow) in the report, never a clean pass.** Failed attempts are logged on the same node as warnings, with their own screenshots, so the evidence stays visible. Retried tests also get the `Retried` category: one click lists every flaky test.
-- **Opt-out with a required reason:** `@NoRetry(reason = "...")`. The CRUD chain uses it: create and delete can't safely run twice, so a retry would fail with a misleading "email already exists" or "account not found" and hide the real error.
-- **A test that fails the same way on every attempt is a bug, not flakiness.** That's how the ad-overlay click and two Firefox-only bugs (see Cross-Browser) were found and fixed, instead of being retried.
-
-## Parallel Execution
-
-`testng.xml` runs with `parallel="methods"` and `thread-count="3"` (at most 3 browsers at once; Chrome is heavy, and more threads start causing timeouts).
-
-What makes it safe:
-- **No shared WebDriver field.** TestNG shares one test-class instance across its methods, so a driver stored in a field lets one test drive another test's browser. `UITestBase.getDriver()` reads a ThreadLocal instead.
-- **Thread-safe shared state:** `APIConfig.setup()` is `synchronized` (for visibility: otherwise a thread could see the "initialized" flag but a stale base URI), unique emails use an atomic counter, the API cleanup list is a `CopyOnWriteArrayList`, and the Extent report and driver binary setup are synchronized.
-- **The stateful CRUD chain** runs on one thread (`@Test(singleThreaded = true)`) while everything else runs in parallel around it.
-
-## Cross-Browser
-
-`testng-crossbrowser.xml` runs the UI and Hybrid tests on Chrome, Firefox and Edge. Each `<test>` block sets a `browser` parameter; without one (the default suite), `config.properties` decides. API tests aren't included: they never open a browser.
-
-Every browser runs with the same window state (maximized), so failures come from the browser, not the window size. The first cross-browser run found two bugs that Chrome had been hiding, both in the framework's own code:
-- **A hover on an element outside the viewport.** Chromedriver scrolls for you, but geckodriver follows the W3C spec and throws. Fix: scroll the element to the centre before hovering.
-- **A race after a JavaScript click.** Chromedriver waits for pending navigations, geckodriver doesn't, so the next step found a product on the old page. Fix: wait for the new URL after the click.
-
-## Continuous Integration
-
-`.github/workflows/tests.yml` runs the default suite on every push and pull request to `master` (and on demand from the Actions tab):
-
-- **Pull requests run `smoke` (3 tests) for fast feedback; pushes to `master` run the full suite.** A manual run from the Actions tab can choose any groups.
-- **Headless Chrome on `ubuntu-latest`** (4 vCPU for public repositories, so `thread-count="3"` fits). Headless is a config flag, not hardcoded: local runs stay visible, CI sets `HEADLESS=true`.
-- **No config file in CI, and no secret ever on disk.** `config.properties` is gitignored, so `ConfigReader` falls back to environment variables. The test account comes from GitHub Secrets (`VALID_EMAIL`, `VALID_PASSWORD`, `VALID_USERNAME`); every other key has a committed default.
-- **A green build must mean tests ran.** A step reads `testng-results.xml` and fails the job if the total is 0, which also catches a group typo such as `-Dgroups=smok` that selects nothing.
-- **The Extent report, logs and TestNG results are uploaded as artifacts on every run, including failed ones**, which is when they matter most.
-- Maven dependencies are cached between runs; a newer push to the same branch cancels the run in progress.
-
-## Other Design Decisions
-
-- **API for test data setup.** Creating a user through the signup form takes 30+ seconds and ties the login test to signup. Creating it through the API takes under a second, and the test only exercises the behaviour it is verifying.
-- **API as source of truth.** `ProductHybridTest` checks that the UI renders what the backend returned. That catches integration bugs (pagination, filtering, caching, rendering) that UI-only or API-only tests miss.
-- **Verify after write.** The CRUD chain reads the user back after every create, update and delete instead of trusting the response message.
-- **Assert on the body, not just the status.** This API returns HTTP 200 for almost everything; the real result is in the `responseCode` field of the body. Tests check both.
-- **Cleanup always runs.** Tests that create users delete them in `@AfterMethod` / `@AfterClass` with `alwaysRun = true`, so a failed UI step doesn't leave accounts behind.
-- **Explicit waits only.** The implicit wait is 0; mixing implicit and explicit waits makes timeouts unpredictable. After a click that changes the page, the next step waits for something that exists only on the new page.
-- **JavaScript clicks where needed.** The site's ad overlays intercept normal clicks on some elements; `WaitUtils.clickWithJS` handles those cases, and each use is commented.
-- **No assertions in Page Objects.** Pages expose actions and data (e.g. `getDisplayedProductNames()`); tests decide what is correct.
-
-## How the Failure Handling Was Verified
-
-Reporting and recovery code doesn't affect whether tests pass, so it can be broken for weeks without anyone noticing. Each path was checked by deliberately breaking tests:
-
-- A test that passes on its second attempt: one yellow node, the failed attempt's screenshot attached, `PASSED ON RETRY` in the log.
-- DataProvider rows: each row gets its own retry counter (attempt 1 → 2 → 3 for every row).
-- A UI failure: the screenshot renders in the report.
-- An API failure: no browser, no `NullPointerException` in the listener, the real assertion visible.
-- `@NoRetry`: the CRUD chain fails once, with no retry, and its dependent steps are reported as skipped.
-- Parallel: five consecutive clean runs of the full suite.
-
-## Running the Tests
-
-Prerequisites: Java 17, Maven, and Chrome (plus Firefox and Edge for the cross-browser suite).
-
-1. Copy `src/main/resources/config.properties.example` to `config.properties` and fill in your test account. That's the only required setup: every other key has a default.
-2. Run:
-
-```bash
-# Default suite (API + UI + Hybrid, parallel)
-mvn clean test
-
-# Cross-browser suite
-mvn clean test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml
-
-# Only some groups (see Test Groups)
-mvn clean test -Dgroups=smoke
-```
-
-In IntelliJ: right-click `testng.xml` (or `testng-crossbrowser.xml`) and choose Run. Running a single class from the editor gutter skips the suite file, so the listener and retry transformer aren't loaded.
-
-Output: `reports/` (HTML reports) and `logs/` (log files), both gitignored.
-
-### Configuration
-
-`ConfigReader` checks these sources in order; the first non-blank value wins:
-
-1. JVM system property: `-Dbrowser=firefox`
-2. Environment variable, with the key upper-cased and dots as underscores: `BROWSER=firefox`, `VALID_EMAIL=...`
-3. `config.properties` (gitignored, optional): local secrets and overrides
-4. `config.defaults.properties` (committed): non-secret defaults
-
-A key found nowhere fails immediately with a message saying where to set it. A blank value counts as missing, because GitHub Actions turns a secret that doesn't exist into an empty string.
+### Configuration keys
 
 | Key | Purpose |
 |-----|---------|
-| `browser` | Default browser (`chrome`, `firefox`, `edge`) when the suite sets none |
-| `headless` | `true` runs browsers without a window (CI) |
+| `browser` | `chrome` (default), `firefox` or `edge`, when the suite sets none |
+| `headless` | `true` runs without browser windows (CI) |
 | `url`, `api.baseUrl` | UI and API base URLs |
-| `implicit.wait`, `explicit.wait` | Waits in seconds (implicit stays 0) |
-| `valid.email`, `valid.password`, `valid.username` | Test account: **secrets**, never committed |
+| `implicit.wait`, `explicit.wait` | Seconds (implicit stays 0) |
+| `valid.email`, `valid.password`, `valid.username` | Test account: secrets, never committed |
 | `invalid.*` | Negative-test data |
 | `report.path` | Folder for HTML reports |
 | `retry.count` | Retries per failed test (0 disables) |
+
+### Tech stack
+
+Java 17 · Maven (Surefire) · Selenium WebDriver 4 + WebDriverManager · REST Assured 5 · TestNG 7 · Extent Reports 5 · Log4j2 · GitHub Actions
+
+### Project structure
+
+```
+src/main/java/com/kishore/qa
+├── api/          APIConfig (REST Assured setup), services: ProductAPI, UserAPI
+├── base/         BaseTest (suite hooks), UITestBase (browser per test), APITestBase
+├── constants/    FrameworkConstants, APIEndpoints
+├── driver/       DriverFactory (ThreadLocal WebDriver: Chrome, Firefox, Edge)
+├── pages/        HomePage, LoginPage, ProductsPage, CartPage
+├── reports/      ExtentReportManager, ExtentTestManager
+└── utils/        ConfigReader, WaitUtils, TestDataUtils, ScreenshotUtils
+src/main/resources  config.defaults.properties (committed), config.properties (local, gitignored)
+src/test/java/com/kishore/qa
+├── groups/       TestGroups
+├── listeners/    TestListener
+├── retry/        RetryAnalyzer, RetryTransformer, @NoRetry
+└── tests/        test classes
+src/test/resources  testng.xml, testng-crossbrowser.xml, log4j2.xml
+.github/workflows/tests.yml
+```
 
 ## Roadmap
 
