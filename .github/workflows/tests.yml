@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [ master ]
   workflow_dispatch:          # "Run workflow" button in the Actions tab
+    inputs:
+      groups:
+        description: 'TestNG groups to run, e.g. smoke or api,ui (empty = full suite)'
+        required: false
+        default: ''
 
 # Least privilege: the job only needs to read the code
 permissions:
@@ -18,7 +23,9 @@ concurrency:
 
 jobs:
   test:
-    name: Default suite (headless Chrome)
+    # Pull requests: smoke only (3 tests, fast feedback before merging).
+    # Push to master: the full suite. Manual run: whatever groups were typed in.
+    name: "${{ github.event_name == 'pull_request' && 'Smoke tests' || inputs.groups && format('Groups - {0}', inputs.groups) || 'Full suite' }} (headless Chrome)"
     # Public repos get 4 vCPU / 16 GB here, so testng.xml's thread-count="3" fits
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -42,16 +49,28 @@ jobs:
       # Secrets are set in: repo Settings > Secrets and variables > Actions.
       # Note: pull requests from forks don't receive secrets, so the tests that
       # need the test account fail fast there with "Missing config key".
-      - name: Run test suite
+      - name: Run tests
         env:
+          TEST_GROUPS: ${{ github.event_name == 'pull_request' && 'smoke' || inputs.groups }}
           HEADLESS: 'true'
           VALID_EMAIL: ${{ secrets.VALID_EMAIL }}
           VALID_PASSWORD: ${{ secrets.VALID_PASSWORD }}
           VALID_USERNAME: ${{ secrets.VALID_USERNAME }}
-        run: mvn -B clean test
+        # -Dgroups works together with the suite file: Surefire passes it to
+        # TestNG, which applies it on top of testng.xml (listeners, parallel and
+        # retries all still apply).
+        run: |
+          if [ -n "$TEST_GROUPS" ]; then
+            echo "Running TestNG groups: $TEST_GROUPS"
+            mvn -B clean test -Dgroups="$TEST_GROUPS"
+          else
+            echo "Running the full suite"
+            mvn -B clean test
+          fi
 
-      # A green build where 0 tests ran (wrong suite path, nothing matched) is
-      # worse than a red one. Check the real count, not just the exit code.
+      # A green build where 0 tests ran (wrong suite path, a typo like
+      # -Dgroups=smok that matches nothing) is worse than a red one.
+      # Check the real count, not just the exit code.
       - name: Verify tests actually ran
         run: |
           f=target/surefire-reports/testng-results.xml
