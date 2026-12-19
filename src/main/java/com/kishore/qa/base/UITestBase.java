@@ -36,8 +36,10 @@ public abstract class UITestBase extends BaseTest {
      * passes null, and config.properties stays the single source of the default.
      * A hardcoded "chrome" here would silently ignore browser=firefox in config.
      */
+    // alwaysRun: with group filtering (-Dgroups=smoke) TestNG skips setup/teardown
+    // methods that aren't in the selected group, so the tests would get no browser
     @Parameters("browser")
-    @BeforeMethod
+    @BeforeMethod(alwaysRun = true)
     public void setUp(@Optional String browserParam) {
 
         String browser = (browserParam != null && !browserParam.isBlank())
@@ -57,7 +59,7 @@ public abstract class UITestBase extends BaseTest {
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(waitTime));
     }
 
-    @AfterMethod
+    @AfterMethod(alwaysRun = true)
     public void tearDown() {
         DriverFactory.quitDriver();
     }
