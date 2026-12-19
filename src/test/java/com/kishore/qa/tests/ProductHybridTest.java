@@ -2,6 +2,7 @@ package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.ProductAPI;
 import com.kishore.qa.base.UITestBase;
+import com.kishore.qa.groups.TestGroups;
 import com.kishore.qa.pages.HomePage;
 import com.kishore.qa.pages.ProductsPage;
 import io.restassured.path.json.JsonPath;
@@ -35,7 +36,8 @@ public class ProductHybridTest extends UITestBase {
         productAPI = new ProductAPI();
     }
 
-    @Test(description = "UI search renders the same number of products the API returns")
+    @Test(description = "UI search renders the same number of products the API returns",
+          groups = {TestGroups.REGRESSION, TestGroups.HYBRID})
     public void uiSearchResultsMatchApiSearchResults() {
         // ---- Step 1 (API): get the source of truth ----
         Response response = productAPI.searchProduct(SEARCH_TERM);

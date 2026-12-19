@@ -7,6 +7,7 @@ import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.kishore.qa.groups.TestGroups;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -30,7 +31,7 @@ public class UserAPITest extends APITestBase {
     // time, and a plain ArrayList can silently drop entries (= orphaned accounts).
     private final List<String> createdEmails = new CopyOnWriteArrayList<>();
 
-    @BeforeClass
+    @BeforeClass(alwaysRun = true)   // must also run under group filtering
     public void setUp() {
         userAPI = new UserAPI();
     }
@@ -54,7 +55,7 @@ public class UserAPITest extends APITestBase {
     }
 
 
-    @Test
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.API})
     public void testCreateUser() {
         String email = uniqueEmail();
 
@@ -69,7 +70,7 @@ public class UserAPITest extends APITestBase {
         assertEquals(body.getString("message"), "User created!", "API message");
     }
 
-    @Test
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.API})
     public void testGetUserByEmail() {
         String email = ConfigReader.getProperty("valid.email");
 

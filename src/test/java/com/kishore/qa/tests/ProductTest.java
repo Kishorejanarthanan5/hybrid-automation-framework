@@ -4,12 +4,13 @@ import com.kishore.qa.base.UITestBase;
 import com.kishore.qa.pages.CartPage;
 import com.kishore.qa.pages.HomePage;
 import com.kishore.qa.pages.ProductsPage;
+import com.kishore.qa.groups.TestGroups;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 public class ProductTest extends UITestBase {
 
-    @Test
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.UI})
     public void testProductSearch() {
         HomePage homePage = new HomePage(getDriver());
         ProductsPage productsPage = new ProductsPage(getDriver());
@@ -21,7 +22,7 @@ public class ProductTest extends UITestBase {
                 "Search results are not displayed properly");
     }
 
-    @Test
+    @Test(groups = {TestGroups.REGRESSION, TestGroups.UI})
     public void testAddToCart() {
         HomePage homePage = new HomePage(getDriver());
         ProductsPage productsPage = new ProductsPage(getDriver());
