@@ -5,6 +5,7 @@ import com.kishore.qa.pages.HomePage;
 import com.kishore.qa.pages.LoginPage;
 import com.kishore.qa.utils.ConfigReader;
 import com.kishore.qa.utils.TestDataUtils;
+import com.kishore.qa.groups.TestGroups;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -28,7 +29,7 @@ public class LoginTest extends UITestBase {
         };
     }
 
-    @Test
+    @Test(groups = {TestGroups.SMOKE, TestGroups.REGRESSION, TestGroups.UI})
     public void testValidLogin() {
         HomePage homePage = new HomePage(getDriver());
         LoginPage loginPage = new LoginPage(getDriver());
@@ -38,7 +39,7 @@ public class LoginTest extends UITestBase {
                 "Login failed: Expected username not displayed after login");
     }
 
-    @Test(dataProvider = "invalidCredentials")
+    @Test(dataProvider = "invalidCredentials", groups = {TestGroups.REGRESSION, TestGroups.UI})
     public void testInvalidLogin(String email, String password, String scenario) {
         HomePage homePage = new HomePage(getDriver());
         homePage.clickSignupLogin();

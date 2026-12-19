@@ -2,6 +2,7 @@ package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.UserAPI;
 import com.kishore.qa.base.APITestBase;
+import com.kishore.qa.groups.TestGroups;
 import com.kishore.qa.retry.NoRetry;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
@@ -42,7 +43,10 @@ import static org.testng.Assert.assertNotNull;
 // the email field safely. Other classes still run in parallel around it.
 // (Class-level @Test: setUp/cleanUp stay configuration methods, confirmed in
 // TestNG's AnnotationHelper.)
-@Test(singleThreaded = true)
+// Groups at CLASS level: every step inherits the same groups. Tagging steps
+// differently would let a group selection include a step but not the step it
+// dependsOnMethods, and the selected step would be skipped.
+@Test(singleThreaded = true, groups = {TestGroups.REGRESSION, TestGroups.API})
 public class UserCrudTest extends APITestBase {
 
     private static final Logger log = LogManager.getLogger(UserCrudTest.class);
@@ -57,7 +61,7 @@ public class UserCrudTest extends APITestBase {
     private String email;              // class field — each @Test gets a fresh stack
     private boolean userDeleted;       // so cleanup doesn't double-delete
 
-    @BeforeClass
+    @BeforeClass(alwaysRun = true)   // must also run under group filtering
     public void setUp() {
         userAPI = new UserAPI();
         email = TestDataUtils.uniqueEmail("kishore_crud");

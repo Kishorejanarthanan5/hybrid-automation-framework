@@ -2,6 +2,7 @@ package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.UserAPI;
 import com.kishore.qa.base.UITestBase;
+import com.kishore.qa.groups.TestGroups;
 import com.kishore.qa.pages.HomePage;
 import com.kishore.qa.pages.LoginPage;
 import com.kishore.qa.utils.TestDataUtils;
@@ -44,7 +45,8 @@ public class HybridTest extends UITestBase {
         userAPI = new UserAPI();   // once per class, not per method
     }
 
-    @Test(description = "User created via API can log in via UI")
+    @Test(description = "User created via API can log in via UI",
+          groups = {TestGroups.SMOKE, TestGroups.REGRESSION, TestGroups.HYBRID})
     public void apiCreatedUserCanLoginViaUI() {
         // ---- Step 1-2 (API): create user and fail fast if setup broke ----
         createdEmail = TestDataUtils.uniqueEmail("kishore_hybrid");
