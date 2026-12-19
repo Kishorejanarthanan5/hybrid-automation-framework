@@ -86,6 +86,26 @@ src
 | `HybridTest.apiCreatedUserCanLoginViaUI` | Creates a user via API in under a second, logs in through the UI, then deletes the user via API |
 | `ProductHybridTest.uiSearchResultsMatchApiSearchResults` | The UI search renders the same number of products the API returns for the same term |
 
+## Test Groups
+
+Every test carries TestNG groups along two independent dimensions (constants in `TestGroups`, so a typo in code is a compile error):
+
+| Group | Tests | Why |
+|-------|-------|-----|
+| `smoke` | `testValidLogin`, `testGetAllProducts`, `HybridTest` | If any of these fails, the build is unusable: login is the gate to every user flow (and proves the test account works), the API is up and serving data, and the API and UI layers work together. One per layer, about a minute. Chosen for criticality, not speed |
+| `regression` | All tests | Identical to the full suite today; useful once a test is deliberately left out (e.g. quarantined) |
+| `api` / `ui` / `hybrid` | By layer | Same split as the `<test>` blocks in `testng.xml`, but blocks can't be selected from the command line and groups can |
+
+```bash
+mvn clean test -Dgroups=smoke         # 3 critical tests
+mvn clean test -Dgroups=api           # API layer only
+mvn clean test -Dgroups=smoke,ui      # either group (OR)
+```
+
+`-Dgroups` works together with the suite file: Surefire passes it to TestNG, which applies it on top of `testng.xml`, so listeners, parallel settings and retries all still apply. Two rules keep group runs correct:
+- **Every setup/teardown method has `alwaysRun = true`.** Under group filtering, TestNG skips configuration methods that aren't in the selected group, so without it a smoke run would start without a browser.
+- **The CRUD chain's groups are set once at class level**, so a group selection can never include a step but not the step it depends on.
+
 ## Reporting
 
 Each run writes a self-contained HTML report to `reports/report_<timestamp>.html` (timestamped, so earlier runs are kept).
@@ -136,9 +156,10 @@ Every browser runs with the same window state (maximized), so failures come from
 
 `.github/workflows/tests.yml` runs the default suite on every push and pull request to `master` (and on demand from the Actions tab):
 
+- **Pull requests run `smoke` (3 tests) for fast feedback; pushes to `master` run the full suite.** A manual run from the Actions tab can choose any groups.
 - **Headless Chrome on `ubuntu-latest`** (4 vCPU for public repositories, so `thread-count="3"` fits). Headless is a config flag, not hardcoded: local runs stay visible, CI sets `HEADLESS=true`.
 - **No config file in CI, and no secret ever on disk.** `config.properties` is gitignored, so `ConfigReader` falls back to environment variables. The test account comes from GitHub Secrets (`VALID_EMAIL`, `VALID_PASSWORD`, `VALID_USERNAME`); every other key has a committed default.
-- **A green build must mean tests ran.** A step reads `testng-results.xml` and fails the job if the total is 0.
+- **A green build must mean tests ran.** A step reads `testng-results.xml` and fails the job if the total is 0, which also catches a group typo such as `-Dgroups=smok` that selects nothing.
 - **The Extent report, logs and TestNG results are uploaded as artifacts on every run, including failed ones**, which is when they matter most.
 - Maven dependencies are cached between runs; a newer push to the same branch cancels the run in progress.
 
@@ -177,6 +198,9 @@ mvn clean test
 
 # Cross-browser suite
 mvn clean test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml
+
+# Only some groups (see Test Groups)
+mvn clean test -Dgroups=smoke
 ```
 
 In IntelliJ: right-click `testng.xml` (or `testng-crossbrowser.xml`) and choose Run. Running a single class from the editor gutter skips the suite file, so the listener and retry transformer aren't loaded.
