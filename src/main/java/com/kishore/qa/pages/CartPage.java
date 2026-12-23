@@ -13,7 +13,7 @@ public class CartPage {
     private final WaitUtils wait;
 
     // ===== Locators =====
-    private final By cartTable = By.id("cart_info"); // main cart container
+    private final By cartTable = By.id("cart_info");
     private final By cartProductNames = By.cssSelector(".cart_description a");
 
     public CartPage(WebDriver driver) {
@@ -22,18 +22,14 @@ public class CartPage {
     }
 
     // ===== Validations =====
-
-    // Basic check → confirms cart page is loaded
     public boolean isCartPageDisplayed() {
         return wait.waitForElementVisible(cartTable).isDisplayed();
     }
 
-    // Strong check → verifies specific product exists
     public boolean isProductInCart(String productName) {
-        wait.waitForElementVisible(cartTable);   // ensure cart loaded first
+        wait.waitForElementVisible(cartTable);
 
         List<WebElement> products = driver.findElements(cartProductNames);
-
         for (WebElement product : products) {
             if (product.getText().trim().equalsIgnoreCase(productName)) {
                 return true;

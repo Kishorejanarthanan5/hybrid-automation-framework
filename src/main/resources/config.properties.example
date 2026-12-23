@@ -1,11 +1,5 @@
-# Copy to config.properties (gitignored) for local runs.
-#
-# Only the secrets below are required. Every other key has a committed default
-# in config.defaults.properties; add the same key here to override it locally,
-# e.g. browser=firefox or headless=true.
-#
-# In CI these come from GitHub Secrets as environment variables instead:
-# VALID_EMAIL, VALID_PASSWORD, VALID_USERNAME.
+# Copy this file to config.properties and fill in your automationexercise.com account.
+# config.properties is in .gitignore, so it is not pushed to GitHub.
 
 valid.email=your-test-email@example.com
 valid.password=your-password-here

@@ -1,93 +1,62 @@
 package com.kishore.qa.utils;
 
 import com.kishore.qa.constants.FrameworkConstants;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Locale;
 import java.util.Properties;
 
 /**
- * Layered configuration. For each key, the first source that has a non-blank
- * value wins:
- *
- *   1. JVM system property      -Dvalid.email=...        (one-off overrides)
- *   2. Environment variable      VALID_EMAIL=...          (CI: GitHub Secrets)
- *   3. config.properties         gitignored, OPTIONAL     (local secrets/overrides)
- *   4. config.defaults.properties  committed              (non-secret defaults)
- *
- * Env var name = key upper-cased with dots as underscores:
- *   valid.email -> VALID_EMAIL, api.baseUrl -> API_BASEURL, headless -> HEADLESS
- *
- * Still fails fast: a key found in no source throws immediately, naming all
- * three places it can be set. Secrets (valid.*) are deliberately NOT in the
- * defaults file, so a missing secret fails at the first lookup instead of a
- * test logging in with a placeholder.
- *
- * Blank counts as missing. In GitHub Actions, ${{ secrets.X }} for a secret that
- * doesn't exist becomes an EMPTY string, not "unset": without this rule the
- * framework would silently use "" as the password.
+ * Reads a config value. It looks in this order and returns the first value found:
+ *   1. Maven command line          -Dbrowser=firefox
+ *   2. Environment variable        VALID_EMAIL (GitHub Secrets)
+ *   3. config.properties           local file, not pushed to GitHub
+ *   4. config.defaults.properties  default settings
  */
 public final class ConfigReader {
 
-    private static final Logger log = LogManager.getLogger(ConfigReader.class);
-
-    // Class loading runs these once, thread-safely (JVM class initialization)
-    private static final Properties defaults = load(FrameworkConstants.DEFAULTS_CONFIG_PATH, true);
-    private static final Properties local = load(FrameworkConstants.CONFIG_PATH, false);
+    private static final Properties defaults = load(FrameworkConstants.DEFAULTS_CONFIG_PATH);
+    private static final Properties local = load(FrameworkConstants.CONFIG_PATH);
 
     private ConfigReader() {
-        // static-only: not instantiable
     }
 
     public static String getProperty(String key) {
+        String envName = key.toUpperCase().replace('.', '_');   // valid.email -> VALID_EMAIL
+
         String value = System.getProperty(key);
-        if (isBlank(value)) {
-            value = System.getenv(toEnvName(key));
+        if (isEmpty(value)) {
+            value = System.getenv(envName);
         }
-        if (isBlank(value)) {
+        if (isEmpty(value)) {
             value = local.getProperty(key);
         }
-        if (isBlank(value)) {
+        if (isEmpty(value)) {
             value = defaults.getProperty(key);
         }
-        if (isBlank(value)) {
-            throw new IllegalStateException("Missing config key '" + key + "'. Set it in "
-                    + "src/main/resources/config.properties (local), as environment variable "
-                    + toEnvName(key) + " (CI), or with -D" + key + "=...");
+        if (isEmpty(value)) {
+            throw new IllegalStateException("Missing config key '" + key
+                    + "'. Add it to config.properties or set the environment variable " + envName);
         }
         return value;
     }
 
-    /** valid.email -> VALID_EMAIL */
-    static String toEnvName(String key) {
-        return key.toUpperCase(Locale.ROOT).replace('.', '_');
-    }
-
-    private static boolean isBlank(String value) {
+    private static boolean isEmpty(String value) {
         return value == null || value.isBlank();
     }
 
-    private static Properties load(String path, boolean required) {
-        Properties props = new Properties();
-        Path file = Path.of(path);
-        if (!Files.exists(file)) {
-            if (required) {
-                throw new IllegalStateException("Required config file not found: " + path);
-            }
-            // Normal in CI: values come from environment variables instead
-            log.info("No local config file at {}: using environment variables and defaults", path);
-            return props;
+    private static Properties load(String path) {
+        Properties properties = new Properties();
+        File file = new File(path);
+        if (!file.exists()) {
+            return properties;   // normal in GitHub Actions: config.properties is not there
         }
-        try (FileInputStream fis = new FileInputStream(file.toFile())) {
-            props.load(fis);
+        try (FileInputStream input = new FileInputStream(file)) {
+            properties.load(input);
         } catch (IOException e) {
-            throw new IllegalStateException("Failed to read config file: " + path, e);
+            throw new IllegalStateException("Could not read config file: " + path, e);
         }
-        return props;
+        return properties;
     }
 }
