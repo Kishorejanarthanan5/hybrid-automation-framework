@@ -8,15 +8,13 @@
   <packaging>jar</packaging>
 
   <name>hybrid-automation-framework</name>
-  <url>http://maven.apache.org</url>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
-    <!-- One version for every Log4j artifact: mixing versions breaks at runtime -->
     <log4j.version>2.25.6</log4j.version>
-    <!-- Default suite. Override: mvn test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml -->
+    <!-- Default suite. For cross-browser: -Dtestng.suite=src/test/resources/testng-crossbrowser.xml -->
     <testng.suite>src/test/resources/testng.xml</testng.suite>
   </properties>
 
@@ -45,22 +43,16 @@
       <artifactId>extentreports</artifactId>
       <version>5.1.2</version>
     </dependency>
-    <!-- Logging: Log4j2 implementation (log4j-api comes transitively) -->
+    <!-- Logging -->
     <dependency>
       <groupId>org.apache.logging.log4j</groupId>
       <artifactId>log4j-core</artifactId>
       <version>${log4j.version}</version>
     </dependency>
-    <!-- SLF4J -> Log4j2 bridge: TestNG and WebDriverManager log through SLF4J. The ONLY SLF4J binding. -->
+    <!-- Sends TestNG and WebDriverManager logs to Log4j2 -->
     <dependency>
       <groupId>org.apache.logging.log4j</groupId>
       <artifactId>log4j-slf4j2-impl</artifactId>
-      <version>${log4j.version}</version>
-    </dependency>
-    <!-- JUL -> Log4j2 bridge: Selenium logs through java.util.logging, not SLF4J -->
-    <dependency>
-      <groupId>org.apache.logging.log4j</groupId>
-      <artifactId>log4j-jul</artifactId>
       <version>${log4j.version}</version>
     </dependency>
     <!-- Source: https://mvnrepository.com/artifact/io.github.bonigarcia/webdrivermanager -->
@@ -74,7 +66,7 @@
 
   <build>
     <plugins>
-      <!-- Without this, `mvn test` discovers *Test classes by name and ignores testng.xml -->
+      <!-- Makes mvn test use testng.xml -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>

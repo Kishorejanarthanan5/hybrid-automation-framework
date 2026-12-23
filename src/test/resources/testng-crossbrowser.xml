@@ -1,35 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
 <!--
-  Cross-browser suite: the UI and Hybrid tests on Chrome, Firefox and Edge.
-  A separate file, so the default testng.xml stays fast for everyday runs.
-
-  Run: right-click this file > Run, or
-       mvn test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml
-
-  Each <test> block sets <parameter name="browser">, which UITestBase.setUp()
-  reads (config.properties is only the fallback when there is no parameter).
-
-  API tests are NOT here: they never open a browser, so running them once per
-  browser adds nothing except duplicate users on the server.
-
-  Sessions: parallel="methods" runs methods in parallel INSIDE one <test>
-  block, and the blocks run one after another. So at most thread-count = 3
-  browsers are open at any time, not 3 per browser. (3 x 3 = 9 would only
-  happen with parallel="tests" plus parallel methods, which TestNG doesn't
-  combine in one suite.)
-
-  Firefox must be installed for its blocks. If it isn't, comment those two
-  blocks out instead of letting them fail.
+  UI and hybrid tests on Chrome, Firefox and Edge. API tests don't need a browser.
+  Run: mvn clean test -Dtestng.suite=src/test/resources/testng-crossbrowser.xml
 -->
 <suite name="CrossBrowserSuite" parallel="methods" thread-count="3">
 
     <listeners>
         <listener class-name="com.kishore.qa.listeners.TestListener"/>
-        <listener class-name="com.kishore.qa.retry.RetryTransformer"/>
     </listeners>
 
-    <!-- ===== Chrome ===== -->
     <test name="Chrome - UI Tests">
         <parameter name="browser" value="chrome"/>
         <classes>
@@ -37,6 +17,7 @@
             <class name="com.kishore.qa.tests.ProductTest"/>
         </classes>
     </test>
+
     <test name="Chrome - Hybrid Tests">
         <parameter name="browser" value="chrome"/>
         <classes>
@@ -45,7 +26,6 @@
         </classes>
     </test>
 
-    <!-- ===== Firefox (different engine: Gecko) ===== -->
     <test name="Firefox - UI Tests">
         <parameter name="browser" value="firefox"/>
         <classes>
@@ -53,6 +33,7 @@
             <class name="com.kishore.qa.tests.ProductTest"/>
         </classes>
     </test>
+
     <test name="Firefox - Hybrid Tests">
         <parameter name="browser" value="firefox"/>
         <classes>
@@ -61,7 +42,6 @@
         </classes>
     </test>
 
-    <!-- ===== Edge (Chromium engine, Microsoft's driver) ===== -->
     <test name="Edge - UI Tests">
         <parameter name="browser" value="edge"/>
         <classes>
@@ -69,6 +49,7 @@
             <class name="com.kishore.qa.tests.ProductTest"/>
         </classes>
     </test>
+
     <test name="Edge - Hybrid Tests">
         <parameter name="browser" value="edge"/>
         <classes>

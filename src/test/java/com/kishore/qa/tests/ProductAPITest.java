@@ -2,8 +2,8 @@ package com.kishore.qa.tests;
 
 import com.kishore.qa.api.services.ProductAPI;
 import com.kishore.qa.base.APITestBase;
-import io.restassured.response.Response;
 import com.kishore.qa.groups.TestGroups;
+import io.restassured.response.Response;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
@@ -16,8 +16,7 @@ public class ProductAPITest extends APITestBase {
 
     private ProductAPI productAPI;
 
-    // alwaysRun: under group filtering (-Dgroups=smoke) a setup method outside
-    // the selected group is skipped otherwise, and the test gets a null productAPI
+    // alwaysRun: needed so this also runs with -Dgroups=smoke
     @BeforeClass(alwaysRun = true)
     public void setup() {
         productAPI = new ProductAPI();

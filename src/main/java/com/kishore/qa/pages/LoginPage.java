@@ -7,7 +7,6 @@ import org.openqa.selenium.WebElement;
 
 public class LoginPage {
 
-    private final WebDriver driver;
     private final WaitUtils wait;
 
     // ===== Locators =====
@@ -17,7 +16,6 @@ public class LoginPage {
     private final By loginError = By.xpath("//form[@action='/login']//p[contains(text(),'incorrect')]");
 
     public LoginPage(WebDriver driver) {
-        this.driver = driver;
         this.wait = new WaitUtils(driver);
     }
 
@@ -34,7 +32,7 @@ public class LoginPage {
         field.sendKeys(password);
     }
 
-    // JS click: ad iframe overlay intercepts regular clicks
+    // JS click because ads can cover the button
     public void clickLogin() {
         wait.clickWithJS(loginButton);
     }

@@ -6,10 +6,10 @@ public final class FrameworkConstants {
     private FrameworkConstants() {}
 
     // ===== File Paths =====
-    // Optional, gitignored: local secrets and overrides
+    // Local file with login details, not pushed to GitHub
     public static final String CONFIG_PATH =
             System.getProperty("user.dir") + "/src/main/resources/config.properties";
-    // Required, committed: non-secret defaults
+    // Default settings, no passwords here
     public static final String DEFAULTS_CONFIG_PATH =
             System.getProperty("user.dir") + "/src/main/resources/config.defaults.properties";
 
@@ -25,9 +25,5 @@ public final class FrameworkConstants {
 
     // ===== Reporting =====
     public static final String REPORT_FILE_PREFIX = "report_";
-    // No colons: they are illegal in Windows file names
     public static final String REPORT_TIMESTAMP_PATTERN = "yyyy-MM-dd_HH-mm-ss";
-
-    // ===== Default Values =====
-    public static final int DEFAULT_EXPLICIT_WAIT = 10;
 }
